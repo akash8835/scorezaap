@@ -19,3 +19,14 @@ await check(env,fetcher);
 const state=await check(env,fetcher);
 assert.equal(state.state,'degraded');assert.ok(state.failed.includes('repair_auth_missing'));assert.equal(mails,0);
 console.log('Guardian keeps missing-auth setup state private without setup alerts');
+
+{
+  const {default:worker}=await import('./guardian.js');
+  const store=new Map();let sent=0;
+  const e2={CRON_SECRET:'s',AUTOPILOT_EMAIL:{async send(){sent++;return {messageId:'m'}}},AUTOPILOT_EMAIL_FROM:'a@example.test',AUTOPILOT_EMAIL_TO:'b@example.test',AUTOPILOT_EMAIL_CC:'c@example.test',DB:{prepare(sql){let v=[];return {bind(...x){v=x;return this},async first(){return store.has(v[0])?{value:store.get(v[0])}:null},async run(){if(!sql.startsWith('CREATE'))store.set(v[0],v[1]);return {meta:{changes:1}}}}}}};
+  const call=h=>worker.fetch(new Request('https://x/test-email',{method:'POST',headers:h}),e2);
+  assert.equal((await call({})).status,404);assert.equal(sent,0);
+  assert.equal((await (await call({'x-refresh-token':'s'})).json()).state,'accepted');
+  assert.equal((await (await call({'x-refresh-token':'s'})).json()).state,'already_sent');assert.equal(sent,1);
+  console.log('Test email is authenticated and one-shot');
+}

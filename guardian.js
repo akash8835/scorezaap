@@ -62,6 +62,19 @@ export default {
     const url=new URL(request.url);
     if(!env.CRON_SECRET||request.headers.get('x-refresh-token')!==env.CRON_SECRET)return new Response('Not found',{status:404});
     if(url.pathname==='/run'&&request.method==='POST')return Response.json(await check(env));
+    if(url.pathname==='/test-email'&&request.method==='POST'){
+      // One-time delivery check. Fixed text, owner-approved recipients only, never repeats once accepted.
+      await env.DB.prepare('CREATE TABLE IF NOT EXISTS sz_autopilot(id TEXT PRIMARY KEY,value TEXT NOT NULL,updated_at INTEGER NOT NULL)').run();
+      const done=await env.DB.prepare('SELECT value FROM sz_autopilot WHERE id=?').bind('mail_test').first();
+      if(done)return Response.json({state:'already_sent'});
+      if(!env.AUTOPILOT_EMAIL||!env.AUTOPILOT_EMAIL_TO||!env.AUTOPILOT_EMAIL_CC||!env.AUTOPILOT_EMAIL_FROM)return Response.json({state:'blocked',reason:'email_binding_not_configured'});
+      try{
+        const r=await env.AUTOPILOT_EMAIL.send({from:env.AUTOPILOT_EMAIL_FROM,to:env.AUTOPILOT_EMAIL_TO,cc:env.AUTOPILOT_EMAIL_CC,subject:'ScoreZaap: alert email test',text:"This is the one-time test of ScoreZaap bug alert emails. If you can read this, alerts are working. No action needed.\n\nScoreZaap Autopilot, Akash's site assistant"});
+        const res={state:'accepted',messageId:r?.messageId||null,at:new Date().toISOString()};
+        await env.DB.prepare('INSERT INTO sz_autopilot(id,value,updated_at) VALUES(?,?,?)').bind('mail_test',JSON.stringify(res),Date.now()).run();
+        return Response.json(res);
+      }catch(e){return Response.json({state:'failed',reason:String(e?.message||e).slice(0,200)})}
+    }
     if(url.pathname==='/status'){
       const row=await env.DB.prepare('SELECT value FROM sz_autopilot WHERE id=?').bind('guardian').first();
       return new Response(row?.value||'{}',{headers:{'Content-Type':'application/json','Cache-Control':'no-store'}});
