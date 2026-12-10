@@ -80,4 +80,24 @@ let n = 0;
   n++;
 }
 
+// 6 the kept row adopts the provider label, so it sorts in innings order
+// instead of trailing as an unknown row (ENG listed before CSA, 2026-12-10)
+{
+  const lm = {
+    status: 'live', matchType: 'TEST',
+    home: { name: 'Cricket South Africa Invitation XI', short: 'CSA Inv XI' },
+    away: { name: 'England', short: 'ENG' },
+    scores: [
+      { inning: 'CSA Inv  1', value: '52/10 (29.3)' },
+      { inning: 'ENG 1', value: '232/6 (46)' }] };
+  const changed = c.applyMiniScore(lm, {
+    status: 'Day 1: Stumps - England lead by 180 runs', complete: false,
+    innings: [
+      { team: 'Cricket South Africa Invitation XI', runs: 52, wkts: 10, overs: 29.3 },
+      { team: 'England', runs: 232, wkts: 6, overs: 46 }] });
+  assert.equal(changed, true);
+  assert.deepEqual(lm.scores.map((s2) => s2.inning), ['CSA Inv XI 1', 'ENG 1'], JSON.stringify(lm.scores));
+  n++;
+}
+
 console.log('innings-alias-dupe ok:', n, 'checks');

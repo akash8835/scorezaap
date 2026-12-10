@@ -4077,9 +4077,17 @@ function applyMiniScore(lm, s) {
         // would otherwise be appended as a phantom extra row ("NSW 3" copying
         // "NSW 2", cbz_166653 2026-11-13). Never add a row whose figures an
         // existing row of the same side already carries.
-        const dup = cur.some((x) => x && x.value === val && szCricketSameSide(x.inning, label));
+        const dup = cur.find((x) => x && x.value === val && szCricketSameSide(x.inning, label));
         if (!dup) {
           cur.push({ inning: label, value: val });
+          changed = true;
+        } else if (dup.inning !== label && /(\d+)\s*$/.exec(dup.inning || "")?.[1] === /(\d+)\s*$/.exec(label)?.[1]) {
+          // Adopt the provider's label for the row we keep when the two names
+          // differ only in the side's spelling, so it sorts with the scorecard's
+          // innings order instead of trailing as an unknown row and putting the
+          // second innings first (cbz_176459, 2026-12-10). A different innings
+          // number is a repeated innings, not an alias, and keeps its own row.
+          dup.inning = label;
           changed = true;
         }
       } else if (betterScore(cur, idx, val)) {
