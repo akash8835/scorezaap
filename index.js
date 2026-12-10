@@ -151,6 +151,27 @@ function szListCricketInnings(match) {
     return m ? { inning: s.inning || "", r: +m[1], w: +m[2], o: m[3] } : null;
   }).filter(Boolean);
 }
+// A finished match drops out of the live snapshot, so its page used to fall
+// back to the same generic "Live score" title and a cricket-only description
+// for every such URL. Build the title, description and event facts from the
+// match itself, which the page already loads for its server-rendered body.
+function szMatchApiTitle(sport, j) {
+  const d = (j && j.detail) || {};
+  const nm = (x) => typeof x === "string" ? x : (x && x.name) || "";
+  const home = nm(d.home), away = nm(d.away);
+  let title = String(d.title || "").trim();
+  if (!title && home && away) title = home + " vs " + away;
+  if (!title) return null;
+  const score = String(d.fullTime || d.bigScore || "").trim() ||
+    (Array.isArray(d.scores) ? d.scores.map((s) => s && s.value).filter(Boolean).join(" \xB7 ") : "");
+  const bits = [];
+  const st = String(d.status || "").trim();
+  if (st) bits.push(/^(finished|final|ft)$/i.test(st) ? "Final" : st);
+  if (score) bits.push(score);
+  if (d.venue) bits.push(String(d.venue));
+  return { title, desc: (bits.length ? bits.join(" \xB7 ") : "Match details") + " on ScoreZaap.",
+    home, away, venue: d.venue || null, start: d.date || d.start || null };
+}
 function szAiFailureKind(error) {
   const text = String(error && error.message || "").toLowerCase();
   if (/daily|allocation|neurons|quota/.test(text)) return "quota";
@@ -6628,8 +6649,17 @@ ${snapshot}${liveSc}` },
     if (path.startsWith("/match/")) {
       const seg = path.split("/").filter(Boolean);
       const sport = seg[1] || "", mid = decodeURIComponent(seg.slice(2).join("/") || "");
-      let mtitle = "Live score", mdesc = "Live scores, ball-by-ball commentary and match stats on ScoreZaap.";
+      let mtitle = "Live score", mdesc = sport === "cricket" ? "Live scores, ball-by-ball commentary and match stats on ScoreZaap." : "Live scores, results and match stats on ScoreZaap.";
       let fstart = null, fvenue = null, fhome = "", faway = "";
+      let mj2 = null;
+      try {
+        const apiUrl2 = new URL(request.url);
+        apiUrl2.pathname = "/api/match";
+        apiUrl2.search = "?sport=" + encodeURIComponent(sport) + "&id=" + encodeURIComponent(mid);
+        const apiResp2 = await this._handle(request, env, ctx, apiUrl2);
+        mj2 = await apiResp2.json();
+      } catch (e) {
+      }
       try {
         let found = null;
         const snapKey = sport === "cricket" ? "cricket" : sport === "football" ? "football" : "espn_" + sport;
@@ -6652,15 +6682,24 @@ ${snapshot}${liveSc}` },
         }
       } catch (e) {
       }
+      // A finished match drops out of the live snapshot, so its page used to
+      // fall back to the same generic title and a cricket-only description for
+      // every such URL. Take the teams, score and venue from the match itself.
+      if (mtitle === "Live score" && mj2) {
+        const t = szMatchApiTitle(sport, mj2);
+        if (t) {
+          mtitle = t.title;
+          mdesc = t.desc;
+          fhome = fhome || t.home;
+          faway = faway || t.away;
+          fvenue = fvenue || t.venue;
+          fstart = fstart || t.start;
+        }
+      }
       const ogTags = `<meta property="og:type" content="website"><meta property="og:site_name" content="ScoreZaap"><meta property="og:title" content="${escAttr(mtitle + " - ScoreZaap")}"><meta property="og:description" content="${escAttr(mdesc)}"><meta property="og:url" content="https://scorezaap.tech${path}"><meta property="og:image" content="https://scorezaap.tech/icon-512.png"><meta name="twitter:card" content="summary"><meta name="twitter:title" content="${escAttr(mtitle + " - ScoreZaap")}"><meta name="twitter:description" content="${escAttr(mdesc)}">`;
       const canonLd = `<link rel="canonical" href="https://scorezaap.tech${path}"><meta name="description" content="${escAttr(mdesc)}"><script type="application/ld+json">${JSON.stringify(fstart ? { "@context": "https://schema.org", "@type": "SportsEvent", name: mtitle, url: "https://scorezaap.tech" + path, startDate: fstart, eventStatus: "https://schema.org/EventScheduled", location: { "@type": "Place", name: fvenue || "Venue to be confirmed", address: fvenue || "To be confirmed" }, homeTeam: { "@type": "SportsTeam", name: fhome || mtitle.split(" vs ")[0] || mtitle }, awayTeam: { "@type": "SportsTeam", name: faway || mtitle.split(" vs ")[1] || "" } } : { "@context": "https://schema.org", "@type": "WebPage", name: mtitle, url: "https://scorezaap.tech" + path }).replace(/</g, "\\u003c")}</${"script"}>`;
       let page2 = MATCH_PAGE.replace("<title>Match \xB7 ScoreZaap</title>", `<title>${escAttr(mtitle)} - ScoreZaap</title>${ogTags}${canonLd}`);
       try {
-        const apiUrl2 = new URL(request.url);
-        apiUrl2.pathname = "/api/match";
-        apiUrl2.search = "?sport=" + encodeURIComponent(sport) + "&id=" + encodeURIComponent(mid);
-        const apiResp2 = await this._handle(request, env, ctx, apiUrl2);
-        const mj2 = await apiResp2.json();
         const ssr2 = matchSSR(sport, mj2);
         if (ssr2) page2 = page2.replace('<div id="app"><div class="skel sk1"></div><div class="skel sk2"></div><div class="skel sk3"></div></div>', '<style>.ssr h1{font:700 22px "Space Grotesk",sans-serif;margin:14px 0 6px}.ssr h2{font:700 16px "Space Grotesk",sans-serif;margin:18px 0 6px}.ssr p{margin:6px 0;color:var(--dim);font-size:14px}.ssr ul{list-style:none;padding:0;margin:8px 0}.ssr li{padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}.ssr table{width:100%;border-collapse:collapse;font-size:13px;margin:6px 0}.ssr th,.ssr td{text-align:left;padding:5px 6px;border-bottom:1px solid var(--line)}.ssr th{color:var(--dim);font-size:11px;text-transform:uppercase;letter-spacing:.5px}</style><div id="app">' + ssr2 + "</div>");
       } catch (e) {
