@@ -161,6 +161,22 @@ function szMatchStatusLabel(text) {
   if (/^(ft|finished|aet|pen|full ?time)$/i.test(t)) return "Final";
   return t;
 }
+// ESPN's soccer summary carries no winner field, so a finished match showed
+// "Full-time \xB7 Draw" whatever the scoreline (Panama at Peru 4-0, 2026-12-10).
+// Take it from the header score, with a shootout as the tiebreak.
+function szSoccerWinner(home, away, completed) {
+  if (!completed) return null;
+  const n = (x) => x == null || x === "" ? null : Number(x);
+  const hs = n(home && home.score), as = n(away && away.score);
+  if (hs == null || as == null || Number.isNaN(hs) || Number.isNaN(as)) return null;
+  const name = (c, fallback) => (c && c.team && c.team.displayName) || fallback;
+  if (hs !== as) return hs > as ? name(home, "Home") : name(away, "Away");
+  const hp = n(home && home.shootoutScore), ap = n(away && away.shootoutScore);
+  if (hp != null && ap != null && !Number.isNaN(hp) && !Number.isNaN(ap) && hp !== ap) {
+    return hp > ap ? name(home, "Home") : name(away, "Away");
+  }
+  return "Draw";
+}
 // A finished match drops out of the live snapshot, so its page used to fall
 // back to the same generic "Live score" title and a cricket-only description
 // for every such URL. Build the title, description and event facts from the
@@ -3674,7 +3690,7 @@ function hero(d){
  const live=isLive(d);
  let txt=d.status||'',cls='';
  if(SPORT==='cricket'){cls=d.ended?'':(d.started?'live':'up');txt=d.ended?d.status:(d.started?(d.status||'Live now'):(d.status||'Match yet to begin'))}
- else if(SPORT==='football'){txt=d.status==='IN_PLAY'?'Live now':d.status==='PAUSED'?'Half-time':d.status==='FINISHED'?(d.winner&&d.winner!=='Draw'?d.winner+' won':'Full-time \xB7 Draw'):d.status;cls=live?'live':(d.status==='FINISHED'?'':'up')}
+ else if(SPORT==='football'){txt=d.status==='IN_PLAY'?'Live now':d.status==='PAUSED'?'Half-time':d.status==='FINISHED'?(d.winner?(d.winner==='Draw'?'Full-time \xB7 Draw':d.winner+' won'):'Full-time'):d.status;cls=live?'live':(d.status==='FINISHED'?'':'up')}
  else{cls=live?'live':(d.state==='finished'?'':'up');txt=d.state==='finished'?(d.status||'Final'):(live?(d.status||'Live'):(d.status||'Upcoming'))}
  let sb='';
  const h=d.homeCrest||(d.home&&d.home.logo),a=d.awayCrest||(d.away&&d.away.logo);
@@ -6491,7 +6507,7 @@ if (lm2 && lm2.status === "live") {
             matchday: null,
             halfTime: null,
             fullTime: stt.completed || live2 ? `${hm.score || 0} - ${aw.score || 0}` : null,
-            winner: null,
+            winner: szSoccerWinner(hm, aw, !!stt.completed),
             home: hm.team && hm.team.displayName || lm3 && lm3.home && lm3.home.name,
             away: aw.team && aw.team.displayName || lm3 && lm3.away && lm3.away.name,
             homeCrest: hm.team && hm.team.logo || null,

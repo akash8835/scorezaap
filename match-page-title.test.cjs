@@ -80,4 +80,17 @@ let n = 0;
   n++;
 }
 
+// 7 a finished soccer match names its winner instead of always saying Draw
+{
+  const home = { score: '4', team: { displayName: 'Peru' } };
+  const away = { score: '0', team: { displayName: 'Panama' } };
+  assert.equal(c.szSoccerWinner(home, away, true), 'Peru');
+  assert.equal(c.szSoccerWinner({ ...home, score: '0' }, { ...away, score: '2' }, true), 'Panama');
+  assert.equal(c.szSoccerWinner({ ...home, score: '1' }, { ...away, score: '1' }, true), 'Draw');
+  assert.equal(c.szSoccerWinner({ ...home, score: '1', shootoutScore: '4' }, { ...away, score: '1', shootoutScore: '3' }, true), 'Peru');
+  assert.equal(c.szSoccerWinner(home, away, false), null);
+  assert.equal(c.szSoccerWinner({ score: null }, { score: null }, true), null);
+  n++;
+}
+
 console.log('match-page-title ok:', n, 'checks');
