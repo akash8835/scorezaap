@@ -68,4 +68,16 @@ let n = 0;
   n++;
 }
 
+// 6 provider status codes read as plain words
+{
+  assert.equal(c.szMatchStatusLabel('TIMED'), 'Upcoming');
+  assert.equal(c.szMatchStatusLabel('Scheduled'), 'Upcoming');
+  assert.equal(c.szMatchStatusLabel('FT'), 'Final');
+  assert.equal(c.szMatchStatusLabel('FT-Pens'), 'Final (penalties)');
+  assert.equal(c.szMatchStatusLabel('FINISHED'), 'Final');
+  assert.equal(c.szMatchStatusLabel('Day 1: Stumps - England lead by 180 runs'), 'Day 1: Stumps - England lead by 180 runs');
+  assert.equal(c.szMatchStatusLabel(''), '');
+  n++;
+}
+
 console.log('match-page-title ok:', n, 'checks');

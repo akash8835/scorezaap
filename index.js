@@ -151,6 +151,16 @@ function szListCricketInnings(match) {
     return m ? { inning: s.inning || "", r: +m[1], w: +m[2], o: m[3] } : null;
   }).filter(Boolean);
 }
+// Provider status codes leak into titles and descriptions ("TIMED. Live on
+// ScoreZaap.", "FT. Live on ScoreZaap."). Say what a reader understands.
+function szMatchStatusLabel(text) {
+  const t = String(text || "").trim();
+  if (!t) return "";
+  if (/^(timed|scheduled|ns|pre)$/i.test(t)) return "Upcoming";
+  if (/^ft-pens$/i.test(t)) return "Final (penalties)";
+  if (/^(ft|finished|aet|pen|full ?time)$/i.test(t)) return "Final";
+  return t;
+}
 // A finished match drops out of the live snapshot, so its page used to fall
 // back to the same generic "Live score" title and a cricket-only description
 // for every such URL. Build the title, description and event facts from the
@@ -165,8 +175,8 @@ function szMatchApiTitle(sport, j) {
   const score = String(d.fullTime || d.bigScore || "").trim() ||
     (Array.isArray(d.scores) ? d.scores.map((s) => s && s.value).filter(Boolean).join(" \xB7 ") : "");
   const bits = [];
-  const st = String(d.status || "").trim();
-  if (st) bits.push(/^(finished|final|ft)$/i.test(st) ? "Final" : st);
+  const st = szMatchStatusLabel(d.status);
+  if (st) bits.push(st);
   if (score) bits.push(score);
   if (d.venue) bits.push(String(d.venue));
   return { title, desc: (bits.length ? bits.join(" \xB7 ") : "Match details") + " on ScoreZaap.",
@@ -6676,9 +6686,10 @@ ${snapshot}${liveSc}` },
           fhome = found.home && found.home.name || "";
           faway = found.away && found.away.name || "";
           const bits = [];
-          if (found.statusText || found.status) bits.push(found.statusText || found.status);
+          const label = szMatchStatusLabel(found.statusText || found.status);
+          if (label) bits.push(label);
           if (found.venue) bits.push(found.venue);
-          if (bits.length) mdesc = bits.join(" - ") + ". Live on ScoreZaap.";
+          if (bits.length) mdesc = bits.join(" \xB7 ") + " on ScoreZaap.";
         }
       } catch (e) {
       }
