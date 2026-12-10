@@ -28,6 +28,17 @@ function szCricketTeamKey(t, fallback) {
   const k = String(t ?? "").toLowerCase().replace(/\s+\d+$/, "").replace(/[^a-z0-9]+/g, "");
   return k || fallback || "";
 }
+// One side can reach the site under two spellings ("CSA Inv  " from a saved
+// list label, "CSA Inv XI" from the provider scorecard), so their team keys
+// never match exactly. Treat a strict prefix of at least four characters as
+// the same side; shorter keys are left alone.
+function szCricketSameSide(a, b) {
+  const ka = szCricketTeamKey(a), kb = szCricketTeamKey(b);
+  if (!ka || !kb) return false;
+  if (ka === kb) return true;
+  if (ka.length < 4 || kb.length < 4) return false;
+  return ka.startsWith(kb) || kb.startsWith(ka);
+}
 function szCricketProgress(innings) {
   return (innings || []).map((i, n) => {
     const raw = String(i.overs ?? i.o ?? "");
@@ -55,6 +66,21 @@ function szProgressAhead(a, b) {
 // format limit and the genuine other innings ("NSW 1") is collapsed away.
 function szDedupeCricketProgress(rows, matchType) {
   const allowed = /test/i.test(String(matchType || "")) ? 2 : 1;
+  // One innings can also be saved under two spellings of the same side, which
+  // never share a team group, so an exact copy survives as a phantom innings
+  // ("CSA Inv  1" plus "CSA Inv XI 1" both 52/10 (29.3), cbz_176459
+  // 2026-12-10). Drop a row whose figures an earlier, prefix-related row of
+  // the same side already carries. Super overs (<=6 balls) are never dropped.
+  const aliasCopy = new Set();
+  rows.forEach((r, i) => {
+    if (r.balls == null || r.balls <= 6 || !Number.isFinite(r.runs) || !Number.isFinite(r.wkts)) return;
+    for (let j = 0; j < i; j++) {
+      const o = rows[j];
+      if (o.balls !== r.balls || o.runs !== r.runs || o.wkts !== r.wkts) continue;
+      if (szCricketSameSide(o.team, r.team)) { aliasCopy.add(i); break; }
+    }
+  });
+  if (aliasCopy.size) rows = rows.filter((_, i) => !aliasCopy.has(i));
   const byTeam = {};
   rows.forEach((r, i) => { (byTeam[r.team] = byTeam[r.team] || []).push(i); });
   const drop = new Set();
@@ -3981,6 +4007,9 @@ function applyMiniScore(lm, s) {
   let changed = false;
   if (Array.isArray(s.innings) && s.innings.length) {
     const cur = szCleanCricketScores(Array.isArray(lm.scores) ? lm.scores.slice() : [], lm.matchType);
+    // Dropping a saved phantom row is itself a change to write back, even when
+    // this scorecard carries nothing new.
+    if (Array.isArray(lm.scores) && cur.length !== lm.scores.length) changed = true;
     const shortFor = /* @__PURE__ */ __name2((nm) => {
       const n = String(nm || "").toLowerCase();
       if (lm.home && lm.home.short && String(lm.home.name || "").toLowerCase() === n) return lm.home.short;
@@ -4001,7 +4030,7 @@ function applyMiniScore(lm, s) {
         // would otherwise be appended as a phantom extra row ("NSW 3" copying
         // "NSW 2", cbz_166653 2026-11-13). Never add a row whose figures an
         // existing row of the same side already carries.
-        const dup = cur.some((x) => x && x.value === val && szCricketTeamKey(x.inning) === szCricketTeamKey(label));
+        const dup = cur.some((x) => x && x.value === val && szCricketSameSide(x.inning, label));
         if (!dup) {
           cur.push({ inning: label, value: val });
           changed = true;
