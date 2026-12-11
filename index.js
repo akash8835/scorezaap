@@ -167,6 +167,43 @@ function szCleanCricketScores(scores, matchType) {
   if (kept.size === scores.length) return scores;
   return scores.filter((_, i) => kept.has(i));
 }
+// A list feed groups a side's innings (A1, A2, B1, B2) while the match played
+// them in another order, so the card reads wrong until a scorecard re-sorts it
+// (cbz_176459 finished and dropped out of the overlay still grouped,
+// 2026-12-11). Two rows of the same side next to each other are the tell.
+function szCricketGroupedInnings(scores) {
+  if (!Array.isArray(scores) || scores.length < 3) return false;
+  for (let i = 1; i < scores.length; i++) {
+    const a = scores[i - 1], b = scores[i];
+    if (a && b && a.inning && b.inning && szCricketSameSide(a.inning, b.inning)) return true;
+  }
+  return false;
+}
+// Put saved rows back into the innings order the scorecard played them in.
+// Rows the scorecard does not know keep their relative order at the end.
+function szOrderCricketScores(scores, innings) {
+  if (!Array.isArray(scores) || scores.length < 2 || !Array.isArray(innings) || !innings.length) return scores;
+  const seen = {};
+  const picked = [];
+  const used = new Set();
+  innings.forEach((inn) => {
+    const key = szCricketTeamKey(inn && inn.team);
+    seen[key] = (seen[key] || 0) + 1;
+    const num = seen[key];
+    let idx = -1;
+    scores.forEach((s, i) => {
+      if (idx >= 0 || used.has(i) || !s || !s.inning) return;
+      const sn = /(\d+)\s*$/.exec(String(s.inning))?.[1];
+      if (!sn || Number(sn) !== num) return;
+      if (!szCricketSameSide(s.inning, inn.team)) return;
+      idx = i;
+    });
+    if (idx >= 0) { used.add(idx); picked.push(idx); }
+  });
+  if (picked.length < 2) return scores;
+  const out = picked.map((i) => scores[i]).concat(scores.filter((_, i) => !used.has(i)));
+  return JSON.stringify(out) === JSON.stringify(scores) ? scores : out;
+}
 function szListCricketInnings(match) {
   return (match && match.scores || []).map((s) => {
     const m = /^(\d+)\/(\d+)\s*\((\d+(?:\.\d)?)\)$/.exec(String(s.value || ""));
@@ -1799,6 +1836,24 @@ async function refresh(kind, env, ctx) {
       for (const nm of cricket) {
         const clean = szCleanCricketScores(nm.scores, nm.matchType);
         if (clean !== nm.scores) nm.scores = clean;
+      }
+      // Two rows of one side next to each other mean the list feed grouped the
+      // innings, and a match that has finished no longer reaches the request
+      // overlay that re-sorts them. Ask the scorecard for the few matches in
+      // that shape and take its innings order.
+      try {
+        const orderWork = cricket.filter((m) => szCricketGroupedInnings(m.scores)).slice(0, 4);
+        for (const m of orderWork) {
+          const d = await szFastJson("https://m.cricbuzz.com/api/mcenter/scorecard/" + String(m.id).slice(4), { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1", "Accept": "application/json" }, 2, 2500);
+          const s = d ? cbzMiniScorecard(d) : null;
+          if (!s || !Array.isArray(s.innings) || !s.innings.length) continue;
+          const ordered = szOrderCricketScores(m.scores, s.innings);
+          if (ordered !== m.scores) {
+            m.scores = ordered;
+            console.log("cricket innings reordered from scorecard:", String(m.id));
+          }
+        }
+      } catch (e) {
       }
       // Hand-verified results outrank every provider writer above, including
       // a provider list or scorecard that completed with a wrong margin.
