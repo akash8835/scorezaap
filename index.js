@@ -138,10 +138,32 @@ function szCleanCricketScores(scores, matchType) {
     const m = /^(\d+)\/(\d+)\s*\((\d+(?:\.\d)?)\)$/.exec(String(s && s.value || ""));
     const om = /^(\d+)(?:\.(\d))?$/.exec(m ? m[3] : "");
     return { team: szCricketTeamKey(s && s.inning, "row" + n),
+      num: /(\d+)\s*$/.exec(String(s && s.inning || ""))?.[1] || null,
       runs: m ? +m[1] : NaN, wkts: m ? +m[2] : NaN,
       balls: om ? +om[1] * 6 + +(om[2] || 0) : null };
   });
+  // One innings can also be saved twice under two spellings of the same side
+  // when the two readings disagree, which the exact-copy check cannot see: a
+  // stale "CSA Inv XI 2" 60/3 survived beside the live "CSA Inv  2" 192/4 and
+  // put a phantom fifth innings on the card (cbz_176459, 2026-12-11). Inside
+  // one innings runs, wickets and balls only ever climb, so a row another row
+  // of the same side and innings number has left well behind is an older
+  // reading. The gap is deliberately wide (two overs and fifteen runs) so two
+  // different sides with prefix-related names, whose innings can land close
+  // together, are never mistaken for one innings.
+  const stale = new Set();
+  rows.forEach((a, i) => {
+    if (a.balls == null || a.balls <= 6 || a.num == null) return;
+    if (!Number.isFinite(a.runs) || !Number.isFinite(a.wkts)) return;
+    rows.forEach((b, j) => {
+      if (i === j || b.balls == null || b.balls <= 6 || b.num !== a.num) return;
+      if (!Number.isFinite(b.runs) || !Number.isFinite(b.wkts)) return;
+      if (!szCricketSameSide(a.team, b.team)) return;
+      if (b.balls >= a.balls + 12 && b.runs >= a.runs + 15 && b.wkts >= a.wkts) stale.add(i);
+    });
+  });
   const kept = new Set(szDedupeCricketProgress(rows.map((r, i) => ({ ...r, __i: i })), matchType).map((r) => r.__i));
+  for (const i of stale) kept.delete(i);
   if (kept.size === scores.length) return scores;
   return scores.filter((_, i) => kept.has(i));
 }
