@@ -3697,6 +3697,12 @@ function hero(d){
  const score=d.bigScore||d.fullTime||(d.scores&&d.scores[0]?d.scores[0].value:null);
  // Crests are optional provider metadata, never a requirement to show a score.
  if((score||h||a)&&SPORT!=='cricket'){sb='<div class="scoreblock">'+(h?'<img src="'+esc(h)+'" onerror="this.remove()">':'')+'<span class="bigscore">'+esc(score||'vs')+'</span>'+(a?'<img src="'+esc(a)+'" onerror="this.remove()">':'')+'</div>'}
+ // A cricket hero showed no innings at all: the totals sat behind the
+ // Scorecard tab, and the fallback note promised "final innings totals are
+ // shown above" with nothing above. List them in the match's own order.
+ if(SPORT==='cricket'&&Array.isArray(d.innings)&&d.innings.length){
+  sb='<div class="estrip hinn">'+d.innings.map(i=>'<span class="echip"><b>'+esc(i.inning)+'</b> '+esc(String(i.r))+'/'+esc(String(i.w))+' <small style="opacity:.7">'+esc(String(i.o))+' ov</small></span>').join('')+'</div>';
+ }
  const bits=(d.title||'').split(', ');
  const main=bits.shift();
  return '<div class="hero '+SPORT+' fadeup"><button class="sharebtn" onclick="shareMatch()" title="Share">\u2197\uFE0E Share</button><div class="mtitle">'+esc(main)+'</div>'+(bits.length?'<div class="msub">'+esc(bits.join(', '))+'</div>':'')+sb+enrichStrip(d)+'<div class="status '+cls+'">'+esc(txt)+'</div></div>';
@@ -4495,7 +4501,13 @@ function matchSSR(sport, j) {
   if (d.matchType) meta.push(d.matchType);
   if (d.competition) meta.push(d.competition);
   if (d.venue) meta.push(d.venue);
-  if (d.date) meta.push(d.date);
+  // A crawler or a reader without JS saw the provider's raw ISO stamp
+  // ("2026-12-09T02:20:00.000Z"). Say the date and time the way the rest of
+  // the site does, in IST.
+  if (d.date) {
+    const when = szDailyTimeLabel(d.date);
+    if (when) meta.push(when + " IST");
+  }
   if (meta.length) h += "<p>" + ssrEsc(meta.join(" - ")) + "</p>";
   if (d.fullTime) {
     const fin2 = /finish|final|ended|complete|won/i.test(String(d.status || "")) || d.ended === true;
