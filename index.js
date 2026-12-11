@@ -181,13 +181,26 @@ function szCricketGroupedInnings(scores) {
 }
 // Put saved rows back into the innings order the scorecard played them in.
 // Rows the scorecard does not know keep their relative order at the end.
-function szOrderCricketScores(scores, innings) {
+function szOrderCricketScores(scores, innings, home, away) {
   if (!Array.isArray(scores) || scores.length < 2 || !Array.isArray(innings) || !innings.length) return scores;
+  // The scorecard names a side in full ("Cricket South Africa Invitation XI")
+  // while the saved rows use this site's short label ("CSA Inv XI 2"), so map
+  // the scorecard's side back to the label the card already carries.
+  const labelOf = (nm) => {
+    const t = String(nm || "").toLowerCase();
+    for (const side of [home, away]) {
+      if (!side || !side.name) continue;
+      const n = String(side.name).toLowerCase();
+      if (n === t || szCricketSameSide(side.name, nm)) return side.short || side.name;
+    }
+    return nm;
+  };
   const seen = {};
   const picked = [];
   const used = new Set();
   innings.forEach((inn) => {
-    const key = szCricketTeamKey(inn && inn.team);
+    const label = labelOf(inn && inn.team);
+    const key = szCricketTeamKey(label);
     seen[key] = (seen[key] || 0) + 1;
     const num = seen[key];
     let idx = -1;
@@ -195,7 +208,7 @@ function szOrderCricketScores(scores, innings) {
       if (idx >= 0 || used.has(i) || !s || !s.inning) return;
       const sn = /(\d+)\s*$/.exec(String(s.inning))?.[1];
       if (!sn || Number(sn) !== num) return;
-      if (!szCricketSameSide(s.inning, inn.team)) return;
+      if (!szCricketSameSide(s.inning, label)) return;
       idx = i;
     });
     if (idx >= 0) { used.add(idx); picked.push(idx); }
@@ -1847,7 +1860,7 @@ async function refresh(kind, env, ctx) {
           const d = await szFastJson("https://m.cricbuzz.com/api/mcenter/scorecard/" + String(m.id).slice(4), { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1", "Accept": "application/json" }, 2, 2500);
           const s = d ? cbzMiniScorecard(d) : null;
           if (!s || !Array.isArray(s.innings) || !s.innings.length) continue;
-          const ordered = szOrderCricketScores(m.scores, s.innings);
+          const ordered = szOrderCricketScores(m.scores, s.innings, m.home, m.away);
           if (ordered !== m.scores) {
             m.scores = ordered;
             console.log("cricket innings reordered from scorecard:", String(m.id));
