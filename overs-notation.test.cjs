@@ -43,9 +43,11 @@ const payload={typeMatches:[{seriesMatches:[{seriesAdWrapper:{matches:[
  {matchInfo:{matchId:999999,seriesId:1,seriesName:'X',matchDesc:'T20',matchFormat:'T20',startDate:'1793865600000',state:'In Progress',status:'Live',team1:{teamName:'A',teamSName:'A'},team2:{teamName:'B',teamSName:'B'},venueInfo:{}},
   matchScore:{team1Score:{inngs1:{inningsId:1,runs:180,wickets:6,overs:19.5}},team2Score:{inngs1:{inningsId:2,runs:40,wickets:2,overs:'6.10'}}}}
 ]}}]}]};
-const c2=vm.createContext({CBZ_IMG:'img/',__name2222222:f=>f,szCbzListOvers:f,
+const c2=vm.createContext({CBZ_IMG:'img/',__name2222222:f=>f,szCbzListOvers:f,__name:f=>f,__name2:f=>f,
   cbzFreeList:async()=>payload,cbzFetch:async()=>null});
 vm.runInContext(src.slice(src.indexOf('function szRepairSplicedName'),src.indexOf('__name(szRepairSplicedName')),c2);
+vm.runInContext(src.slice(src.indexOf('var SZ_MATCH_INPROGRESS_TEXT'), src.indexOf('function szMatchFacts(')), c2);
+vm.runInContext(src.slice(src.indexOf('function szCricketMatchState('), src.indexOf('async function cbzFreeList()')), c2);
 vm.runInContext(sliceFn('fetchCricketCbz','__name(fetchCricketCbz'),c2);
 (async()=>{
  const out=await c2.fetchCricketCbz({});

@@ -801,6 +801,19 @@ function cbzExtractMatches(text) {
 }
 __name(cbzExtractMatches, "cbzExtractMatches");
 __name2(cbzExtractMatches, "cbzExtractMatches");
+// A provider can leave a match in its live state for a cycle while its own
+// status line already gives the result (cbz_178971, 2026-12-12: "Rajasthani
+// Yodhas won by 9 wkts" carried a LIVE badge and a live score). A conclusive
+// result line settles the match; an in-progress line (break, stumps, needs N)
+// still reads as live.
+function szCricketMatchState(state, statusText) {
+  const st = String(state || "").toLowerCase();
+  if (st.includes("complete")) return "finished";
+  if (szMatchStatusConclusive("cricket", statusText)) return "finished";
+  const live = st.includes("progress") || st.includes("break") || st.includes("stumps") || st.includes("drinks") || st.includes("rain") || st.includes("delay") || st.includes("toss");
+  return live ? "live" : "upcoming";
+}
+__name(szCricketMatchState, "szCricketMatchState");
 async function cbzFreeList() {
   const UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1";
   const get = /* @__PURE__ */ __name2(async (u) => {
@@ -894,7 +907,7 @@ async function fetchCricketCbz(env) {
             title: (t1.teamName || "") + " vs " + (t2.teamName || "") + (mi.matchDesc ? ", " + mi.matchDesc : "") + (seriesName ? ", " + seriesName : ""),
             home: { name: t1.teamName || "", short: (t1.teamSName || "").slice(0, 8), logo: t1.imageId ? CBZ_IMG + t1.imageId + "/i.jpg" : null },
             away: { name: t2.teamName || "", short: (t2.teamSName || "").slice(0, 8), logo: t2.imageId ? CBZ_IMG + t2.imageId + "/i.jpg" : null },
-            status: isLive ? "live" : isFin ? "finished" : "upcoming",
+            status: szCricketMatchState(mi.state, mi.status),
             statusText: mi.status || null,
             scores,
             venue: vi.ground ? vi.ground + (vi.city ? ", " + vi.city : "") : null,
@@ -1849,6 +1862,13 @@ async function refresh(kind, env, ctx) {
       for (const nm of cricket) {
         const clean = szCleanCricketScores(nm.scores, nm.matchType);
         if (clean !== nm.scores) nm.scores = clean;
+        // A saved match still marked live whose own status line carries the
+        // result is over: a LIVE badge beside "won by 9 wkts" is wrong
+        // (cbz_178971, 2026-12-12).
+        if (nm.status === "live" && szMatchStatusConclusive("cricket", nm.statusText)) {
+          nm.status = "finished";
+          console.log("cricket status settled by result line:", String(nm.id));
+        }
       }
       // Two rows of one side next to each other mean the list feed grouped the
       // innings, and a match that has finished no longer reaches the request
