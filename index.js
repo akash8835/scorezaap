@@ -5356,7 +5356,7 @@ function szSingles(text) {
   return out.slice(0, 2);
 }
 __name(szSingles, "szSingles");
-var SZ_NAME_STOP = /* @__PURE__ */ new Set(["The", "A", "An", "In", "On", "At", "For", "To", "Of", "And", "But", "With", "After", "Before", "How", "Why", "What", "When", "Who", "As", "By", "From", "Over", "Is", "Are", "Has", "Have", "Will", "Could", "Would", "New", "First", "Last", "Day", "Asian", "Games", "League", "Cup", "Premier", "Champions", "World", "Series", "Test", "Match", "Final", "Semi", "Round", "Group", "India", "Indian", "England", "Australia", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "Man", "Three", "Two", "One", "Six", "Four", "Five", "Report", "Live", "Update", "Watch", "Video"]);
+var SZ_NAME_STOP = /* @__PURE__ */ new Set(["The", "A", "An", "In", "On", "At", "For", "To", "Of", "And", "But", "With", "After", "Before", "How", "Why", "What", "When", "Who", "As", "By", "From", "Over", "Is", "Are", "Has", "Have", "Will", "Could", "Would", "New", "First", "Last", "Day", "Asian", "Games", "League", "Cup", "Premier", "Champions", "World", "Series", "Test", "Match", "Final", "Semi", "Round", "Group", "India", "Indian", "England", "Australia", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "Man", "Three", "Two", "One", "Six", "Four", "Five", "Report", "Live", "Update", "Watch", "Video", "Former", "Ex", "Star", "Stars", "Coach", "Coaches", "Player", "Players", "Team", "Teams", "Squad", "Boss", "Skipper", "Captain", "Interim", "Acting", "Senior", "Junior", "Top", "Key", "Head", "Chief", "Olympic", "National", "International", "Club", "Side", "Trophy", "Games", "Bowl", "Western", "Eastern", "Northern", "Southern", "Central", "University", "College", "State", "City", "United", "County", "Academy", "School", "College", "Bucks", "Bulls", "Kings", "Royals", "Rangers"]);
 function szCandidates(text) {
   const out = [];
   const re = /\b([A-Z][a-zA-Z'’.-]{2,}(?:\s+(?:de|van|von|al|bin|di|da|le|la|del)?\s*[A-Z][a-zA-Z'’.-]{2,}){1,2})\b/g;
@@ -5522,10 +5522,10 @@ async function szEnrichRun(env) {
       const sourceText = (n.title + ". " + (n.desc && n.desc.toLowerCase() !== n.title.toLowerCase() ? n.desc : "")).trim();
       const ent = store.items[n.link];
       const keepSummary = ent && ent.v === 3 && szValidSummary(ent.summary, sourceText);
-      if (keepSummary && ent.pv === 4) continue;
+      if (keepSummary && ent.pv === 5) continue;
       if (done >= (keepSummary ? 6 : 2)) break;
       done++;
-      const e = { v: 3, pv: 4, t: now, summary: keepSummary ? ent.summary : "", photo: null };
+      const e = { v: 3, pv: 5, t: now, summary: keepSummary ? ent.summary : "", photo: null };
       if (!e.summary) {
         try {
           e.summary = await szSummarize(env, n);

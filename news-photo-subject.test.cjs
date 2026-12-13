@@ -42,3 +42,13 @@ assert.equal(c.szVerifyCommons(nonSport, ['jeremiah', 'smith'], c.SZ_PHOTO_SPORT
 const cricket = page({ title: 'File:Cricket 6.jpg', lic: 'CC BY-SA 4.0', licUrl: 'https://creativecommons.org/licenses/by-sa/4.0', cats: 'Shubman Gill|Cricket World Cup 2023' });
 assert.ok(c.szVerifyCommons(cricket, ['shubman', 'gill'], ['cricket'], true), 'a real cricket photo still passes');
 console.log('5 subject-photo cases passed');
+
+// Descriptor and place phrases are not people, so they must not become a
+// "File photo of X" credit or pull a club photo in place of the named person.
+const c2 = vm.createContext({ __name: f => f, __name2: f => f });
+vm.runInContext(grab('var SZ_NAME_STOP', 'function szCandidates(') + grab('function szCandidates(', 'var SZ_LICENCE_OK'), c2);
+assert.ok(!c2.szCandidates('Former LSU coach Brian Kelly takes over at Western Michigan on five-year contract').includes('Former LSU'), 'a descriptor phrase is not a name');
+assert.ok(c2.szCandidates('Former LSU coach Brian Kelly takes over at Western Michigan on five-year contract').includes('Brian Kelly'), 'the real name survives');
+assert.ok(!c2.szCandidates('Ohio State receiver Jeremiah Smith sweeps Heisman voting regions').includes('Ohio State'), 'a school name is not a name');
+assert.ok(c2.szCandidates('Ohio State receiver Jeremiah Smith sweeps Heisman voting regions').includes('Jeremiah Smith'), 'the player name survives');
+console.log('4 candidate-name cases passed');
