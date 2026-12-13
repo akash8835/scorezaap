@@ -5334,6 +5334,8 @@ var SZ_SPORT_RULES = [
   ["rugby", /\b(rugby)\b/i, "rugby match"],
   ["kabaddi", /\b(kabaddi)\b/i, "kabaddi match"]
 ];
+var SZ_PHOTO_SPORT_ANY = ["football", "soccer", "cricket", "basketball", "baseball", "hockey", "tennis", "golf", "athletics", "olympic", "athlete", "sport", "nfl", "nba", "mlb", "nhl", "f1", "formula", "boxing", "rugby", "swimming", "badminton", "wrestling", "archery", "shooting", "kabaddi", "cycling", "cyclist", "racing", "stadium", "heisman", "buckeyes"];
+var SZ_PHOTO_ARCHIVE = /pd-?scan|pd-?old|pd us no notice|author died more than|images from the new york public library|emmet collection|library of congress|men in art/i;
 function szSport(t) {
   const hits = SZ_SPORT_RULES.filter(([k, re]) => re.test(t));
   let keys = hits.map((h2) => h2[0]);
@@ -5374,7 +5376,7 @@ function szStrip(s) {
   return String(s || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 }
 __name(szStrip, "szStrip");
-function szVerifyCommons(p, must, any) {
+function szVerifyCommons(p, must, any, subject) {
   const ii = p.imageinfo && p.imageinfo[0];
   if (!ii) return null;
   const x = ii.extmetadata || {};
@@ -5386,16 +5388,17 @@ function szVerifyCommons(p, must, any) {
   if (!/^image\/(jpeg|png|webp)$/.test(ii.mime || "") || !ii.thumburl || (ii.width || 0) < 600 || !(ii.thumbwidth > 0) || !(ii.thumbheight > 0)) return null;
   if (v("Restrictions") || /non-?free|fair use|copyrighted/i.test(v("UsageTerms") + " " + v("Categories"))) return null;
   if (!/^https:\/\/(upload|thumb)\.wikimedia\.org\//.test(ii.thumburl) || !/^https:\/\/commons\.wikimedia\.org\//.test(ii.descriptionurl)) return null;
-  const licUrl = v("LicenseUrl");
+  const licUrl = v("LicenseUrl").replace(/^http:\/\/creativecommons\.org\//i, "https://creativecommons.org/");
   const isCC = /^cc/i.test(lic);
   if (isCC && !/^https:\/\/creativecommons\.org\//.test(licUrl)) return null;
   const hay = (p.title + " " + v("ObjectName") + " " + v("ImageDescription") + " " + v("Categories")).toLowerCase();
+  if (subject && SZ_PHOTO_ARCHIVE.test(v("Categories") + " " + v("ObjectName"))) return null;
   if (must && !must.every((t) => hay.includes(t.toLowerCase()))) return null;
   if (any && any.length && !any.some((t) => hay.includes(t.toLowerCase()))) return null;
   return { url: ii.thumburl, w: ii.thumbwidth, h: ii.thumbheight, file: p.title, page: ii.descriptionurl, artist: artist.slice(0, 100), licence: lic, licenceUrl: isCC ? licUrl : "", desc: v("ImageDescription").slice(0, 140) };
 }
 __name(szVerifyCommons, "szVerifyCommons");
-async function szCommonsSearch(q, must, limit, any) {
+async function szCommonsSearch(q, must, limit, any, subject) {
   const u = SZ_COMMONS_API + "?action=query&format=json&generator=search&gsrnamespace=6&gsrlimit=20&gsrsearch=" + encodeURIComponent(q + " filetype:bitmap") + "&prop=imageinfo&iiprop=url|extmetadata|mime|size&iiurlwidth=800&iiextmetadatafilter=LicenseShortName|LicenseUrl|Artist|ImageDescription|ObjectName|Categories|Restrictions|UsageTerms&origin=*";
   const r = await fetch(u, { headers: { "User-Agent": "ScoreZaap/1.0 (https://scorezaap.tech; news photo credits)" } });
   if (!r.ok) return [];
@@ -5403,7 +5406,7 @@ async function szCommonsSearch(q, must, limit, any) {
   const pages = Object.values(d.query?.pages || {}).sort((a, b) => (a.index || 0) - (b.index || 0));
   const out = [];
   for (const p of pages) {
-    const v = szVerifyCommons(p, must, any);
+    const v = szVerifyCommons(p, must, any, subject);
     if (v) out.push(v);
     if (out.length >= limit) break;
   }
@@ -5455,7 +5458,7 @@ async function szFindPhoto(n, sportCache) {
   for (const c of szCandidates(n.title)) {
     if (calls++ >= 2) break;
     const must = c.toLowerCase().split(/\s+/).filter((w) => w.length > 2);
-    const r = await szCommonsSearch(c, must, 1, sp ? sportWords : null);
+    const r = await szCommonsSearch(c, must, 1, sp ? sportWords : SZ_PHOTO_SPORT_ANY, true);
     if (r[0]) return { ...r[0], kind: "subject", label: c };
   }
   if (sp) for (const c of szSingles(n.title)) {
@@ -5517,14 +5520,18 @@ async function szEnrichRun(env) {
     const stats = { summaries: 0, photos: 0, errors: [] };
     for (const n of feed.items) {
       const sourceText = (n.title + ". " + (n.desc && n.desc.toLowerCase() !== n.title.toLowerCase() ? n.desc : "")).trim();
-      if (store.items[n.link] && store.items[n.link].v === 3 && szValidSummary(store.items[n.link].summary, sourceText)) continue;
-      if (done >= 2) break;
+      const ent = store.items[n.link];
+      const keepSummary = ent && ent.v === 3 && szValidSummary(ent.summary, sourceText);
+      if (keepSummary && ent.pv === 4) continue;
+      if (done >= (keepSummary ? 6 : 2)) break;
       done++;
-      const e = { v: 3, t: now, summary: "", photo: null };
-      try {
-        e.summary = await szSummarize(env, n);
-      } catch (x) {
-        stats.errors.push("summary " + String(x.message).slice(0, 80));
+      const e = { v: 3, pv: 4, t: now, summary: keepSummary ? ent.summary : "", photo: null };
+      if (!e.summary) {
+        try {
+          e.summary = await szSummarize(env, n);
+        } catch (x) {
+          stats.errors.push("summary " + String(x.message).slice(0, 80));
+        }
       }
       try {
         e.photo = await szOembed(n.link) || await szFindPhoto(n, sportCache);

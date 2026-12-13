@@ -1,0 +1,44 @@
+const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
+const src = fs.readFileSync('index.js', 'utf8');
+const grab = (from, to) => { const a = src.indexOf(from); assert(a > 0, 'missing ' + from); const b = src.indexOf(to, a); assert(b > a, 'missing end of ' + from); return src.slice(a, b); };
+const c = vm.createContext({ __name: f => f, __name2: f => f });
+vm.runInContext(grab('var SZ_PHOTO_SPORT_ANY', 'async function szCommonsSearch('), c);
+
+const page = (over = {}) => ({
+  title: over.title || 'File:Jeremiah Smith (NYPL b13049824-424695).jpg',
+  imageinfo: [{
+    mime: 'image/jpeg', width: 900, thumbwidth: 800, thumbheight: 640,
+    thumburl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/x/900px-a.jpg',
+    descriptionurl: 'https://commons.wikimedia.org/wiki/File:a.jpg',
+    extmetadata: {
+      LicenseShortName: { value: over.lic || 'Public domain' },
+      LicenseUrl: { value: over.licUrl || '' },
+      Artist: { value: over.artist || 'Some Artist' },
+      ObjectName: { value: over.objectName || '' },
+      ImageDescription: { value: over.desc || '' },
+      Categories: { value: over.cats || '' },
+      Restrictions: { value: '' },
+      UsageTerms: { value: '' },
+    },
+  }],
+});
+
+// A namesake archival scan must never stand in for a named sportsperson.
+const archival = page({ cats: 'Jeremiah Smith|Images uploaded by Fæ|PD-scan (PD-old-70)|Images from the New York Public Library|CC-PD-Mark' });
+assert.equal(c.szVerifyCommons(archival, ['jeremiah', 'smith'], c.SZ_PHOTO_SPORT_ANY, true), null, 'archival scan is rejected for a subject claim');
+assert.ok(c.szVerifyCommons(archival, ['jeremiah', 'smith'], null, false), 'the same file is still usable as a generic fallback');
+
+// A modern sport photo with a CC0 licence served over http must be accepted.
+const modern = page({ title: 'File:Jeremiah Smith 2024.jpg', lic: 'CC0', licUrl: 'http://creativecommons.org/publicdomain/zero/1.0/deed.en', cats: 'CC-Zero|2024 Ohio State Buckeyes football team|Jeremiah Smith (American football)' });
+const ok = c.szVerifyCommons(modern, ['jeremiah', 'smith'], c.SZ_PHOTO_SPORT_ANY, true);
+assert.ok(ok, 'CC0 photo with an http licence url is accepted');
+assert.match(ok.licenceUrl, /^https:\/\/creativecommons\.org\//, 'licence url is normalised to https');
+
+// A subject photo has to be sport-tagged at all, so a namesake with no sport term is skipped.
+const nonSport = page({ cats: 'Jeremiah Smith|Prosecutors' });
+assert.equal(c.szVerifyCommons(nonSport, ['jeremiah', 'smith'], c.SZ_PHOTO_SPORT_ANY, true), null, 'no sport term means no subject photo');
+
+// Plain sport photos are unaffected.
+const cricket = page({ title: 'File:Cricket 6.jpg', lic: 'CC BY-SA 4.0', licUrl: 'https://creativecommons.org/licenses/by-sa/4.0', cats: 'Shubman Gill|Cricket World Cup 2023' });
+assert.ok(c.szVerifyCommons(cricket, ['shubman', 'gill'], ['cricket'], true), 'a real cricket photo still passes');
+console.log('5 subject-photo cases passed');
