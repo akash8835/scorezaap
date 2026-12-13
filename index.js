@@ -5357,6 +5357,7 @@ function szSingles(text) {
 }
 __name(szSingles, "szSingles");
 var SZ_NAME_STOP = /* @__PURE__ */ new Set(["The", "A", "An", "In", "On", "At", "For", "To", "Of", "And", "But", "With", "After", "Before", "How", "Why", "What", "When", "Who", "As", "By", "From", "Over", "Is", "Are", "Has", "Have", "Will", "Could", "Would", "New", "First", "Last", "Day", "Asian", "Games", "League", "Cup", "Premier", "Champions", "World", "Series", "Test", "Match", "Final", "Semi", "Round", "Group", "India", "Indian", "England", "Australia", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December", "Man", "Three", "Two", "One", "Six", "Four", "Five", "Report", "Live", "Update", "Watch", "Video", "Former", "Ex", "Star", "Stars", "Coach", "Coaches", "Player", "Players", "Team", "Teams", "Squad", "Boss", "Skipper", "Captain", "Interim", "Acting", "Senior", "Junior", "Top", "Key", "Head", "Chief", "Olympic", "National", "International", "Club", "Side", "Trophy", "Games", "Bowl", "Western", "Eastern", "Northern", "Southern", "Central", "University", "College", "State", "City", "United", "County", "Academy", "School", "College", "Bucks", "Bulls", "Kings", "Royals", "Rangers"]);
+var SZ_PLACE_PHRASES = /* @__PURE__ */ new Set(["sri lanka", "south africa", "new zealand", "west indies", "united states", "united arab emirates", "saudi arabia", "south korea", "north korea", "great britain", "hong kong", "new south wales", "trinidad and tobago", "papua new guinea", "czech republic", "dominican republic", "puerto rico", "costa rica", "el salvador", "burkina faso", "sierra leone", "south sudan", "guinea bissau", "cape verde", "ivory coast", "england lions", "india a", "pakistan a", "australia a", "sri lanka a", "west indies a", "new zealand a", "south africa a", "england women", "india women", "australia women", "pakistan women", "sri lanka women", "south africa women", "new zealand women", "west indies women", "bangladesh women", "ireland women", "scotland women", "netherlands women", "thailand women", "uganda women", "zimbabwe women", "oman women", "nepal women", "italy women", "germany women", "france women", "spain women", "brazil women", "argentina women", "usa women", "canada women", "mexico women", "japan women", "china women", "korea women"]);
 function szCandidates(text) {
   const out = [];
   const re = /\b([A-Z][a-zA-Z'’.-]{2,}(?:\s+(?:de|van|von|al|bin|di|da|le|la|del)?\s*[A-Z][a-zA-Z'’.-]{2,}){1,2})\b/g;
@@ -5365,6 +5366,7 @@ function szCandidates(text) {
     const words = m[1].split(/\s+/).filter((w) => !/^(de|van|von|al|bin|di|da|le|la|del)$/i.test(w));
     const clean = m[1].replace(/['’]s$/, "");
     if (words.length < 2 || SZ_NAME_STOP.has(words[0])) continue;
+    if (SZ_PLACE_PHRASES.has(clean.toLowerCase().replace(/\s+/g, " "))) continue;
     if (words.some((w) => SZ_NAME_STOP.has(w) && words.length === 2)) continue;
     if (!out.includes(clean)) out.push(clean);
   }
@@ -5522,10 +5524,10 @@ async function szEnrichRun(env) {
       const sourceText = (n.title + ". " + (n.desc && n.desc.toLowerCase() !== n.title.toLowerCase() ? n.desc : "")).trim();
       const ent = store.items[n.link];
       const keepSummary = ent && ent.v === 3 && szValidSummary(ent.summary, sourceText);
-      if (keepSummary && ent.pv === 5) continue;
+      if (keepSummary && ent.pv === 6) continue;
       if (done >= (keepSummary ? 6 : 2)) break;
       done++;
-      const e = { v: 3, pv: 5, t: now, summary: keepSummary ? ent.summary : "", photo: null };
+      const e = { v: 3, pv: 6, t: now, summary: keepSummary ? ent.summary : "", photo: null };
       if (!e.summary) {
         try {
           e.summary = await szSummarize(env, n);

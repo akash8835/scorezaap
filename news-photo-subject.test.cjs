@@ -52,3 +52,10 @@ assert.ok(c2.szCandidates('Former LSU coach Brian Kelly takes over at Western Mi
 assert.ok(!c2.szCandidates('Ohio State receiver Jeremiah Smith sweeps Heisman voting regions').includes('Ohio State'), 'a school name is not a name');
 assert.ok(c2.szCandidates('Ohio State receiver Jeremiah Smith sweeps Heisman voting regions').includes('Jeremiah Smith'), 'the player name survives');
 console.log('4 candidate-name cases passed');
+
+// A country or a national side is not a person, so it cannot own a subject photo.
+assert.ok(!c2.szCandidates('Sri Lanka name squad for the Asia Cup opener').includes('Sri Lanka'), 'a country is not a name');
+assert.ok(!c2.szCandidates('South Africa clinch the series in Cape Town').includes('South Africa'), 'another country is not a name');
+assert.ok(!c2.szCandidates('West Indies Women win the third T20I').includes('West Indies'), 'a side is not a name');
+assert.ok(c2.szCandidates('Michael Jordan returns to the court').includes('Michael Jordan'), 'a surname that is also a country name still counts');
+console.log('4 place-name cases passed');
