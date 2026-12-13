@@ -70,3 +70,14 @@ assert.equal(c3.szBadSubjectLabel({ kind: 'subject', label: 'Brian Kelly' }), fa
 assert.equal(c3.szBadSubjectLabel({ kind: 'sport', label: 'cricket match' }), false, 'illustrative labels are not affected');
 assert.equal(c3.szBadSubjectLabel(null), false, 'no photo is not stale');
 console.log('5 stale-label cases passed');
+
+// A subject photo has to carry a Commons category for that person, so a club,
+// a ground or any other namesake cannot stand in for them.
+assert.equal(c.szCommonsCategoryNamesPerson('Nottingham Forest F.C.|The City Ground', 'Nottingham Forest'), false, 'a club category is not a person');
+assert.equal(c.szCommonsCategoryNamesPerson('Jeremiah Smith (American football)|2024 Ohio State Buckeyes football team', 'Jeremiah Smith'), true, 'a disambiguated person category counts');
+assert.equal(c.szCommonsCategoryNamesPerson('Virat Kohli|Cricket', 'Virat Kohli'), true, 'a plain person category counts');
+const clubPage = page({ title: 'File:City Ground.jpg', cats: 'Nottingham Forest F.C.|The City Ground', lic: 'CC BY-SA 4.0', licUrl: 'https://creativecommons.org/licenses/by-sa/4.0' });
+assert.equal(c.szVerifyCommons(clubPage, ['nottingham', 'forest'], ['football'], 'Nottingham Forest'), null, 'a club photo is rejected as a subject');
+const personPage = page({ title: 'File:Jeremiah Smith 2024.jpg', cats: 'Jeremiah Smith (American football)|CC-Zero', lic: 'CC0', licUrl: 'http://creativecommons.org/publicdomain/zero/1.0/deed.en' });
+assert.ok(c.szVerifyCommons(personPage, ['jeremiah', 'smith'], ['football'], 'Jeremiah Smith'), 'a real person photo still passes');
+console.log('5 category-identity cases passed');
