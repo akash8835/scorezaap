@@ -59,3 +59,14 @@ assert.ok(!c2.szCandidates('South Africa clinch the series in Cape Town').includ
 assert.ok(!c2.szCandidates('West Indies Women win the third T20I').includes('West Indies'), 'a side is not a name');
 assert.ok(c2.szCandidates('Michael Jordan returns to the court').includes('Michael Jordan'), 'a surname that is also a country name still counts');
 console.log('4 place-name cases passed');
+
+// A stored subject label that is now known to be wrong is re-checked first,
+// instead of waiting for a pass over the whole feed.
+const c3 = vm.createContext({ __name: f => f, __name2: f => f });
+vm.runInContext(grab('var SZ_PHOTO_SPORT_ANY', 'async function szCommonsSearch(') + grab('var SZ_NAME_STOP', 'var SZ_LICENCE_OK') + grab('function szBadSubjectLabel(', 'var SZ_LICENCE_OK'), c3);
+assert.equal(c3.szBadSubjectLabel({ kind: 'subject', label: 'Sri Lanka' }), true, 'a country label is stale');
+assert.equal(c3.szBadSubjectLabel({ kind: 'subject', label: 'Former LSU' }), true, 'a descriptor label is stale');
+assert.equal(c3.szBadSubjectLabel({ kind: 'subject', label: 'Brian Kelly' }), false, 'a person label is fine');
+assert.equal(c3.szBadSubjectLabel({ kind: 'sport', label: 'cricket match' }), false, 'illustrative labels are not affected');
+assert.equal(c3.szBadSubjectLabel(null), false, 'no photo is not stale');
+console.log('5 stale-label cases passed');

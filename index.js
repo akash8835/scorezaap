@@ -5373,6 +5373,13 @@ function szCandidates(text) {
   return out.slice(0, 3);
 }
 __name(szCandidates, "szCandidates");
+function szBadSubjectLabel(p) {
+  if (!p || p.kind !== "subject" || !p.label) return false;
+  const label = String(p.label).trim();
+  if (SZ_PLACE_PHRASES.has(label.toLowerCase().replace(/\s+/g, " "))) return true;
+  return SZ_NAME_STOP.has(label.split(/\s+/)[0]);
+}
+__name(szBadSubjectLabel, "szBadSubjectLabel");
 var SZ_LICENCE_OK = /^(cc0|public domain|pd[- ]|cc[- ]by(-sa)?[- ][234]\.\d|cc[- ]by(-sa)?[- ]\d\.\d)/i;
 function szStrip(s) {
   return String(s || "").replace(/<[^>]*>/g, " ").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
@@ -5520,7 +5527,14 @@ async function szEnrichRun(env) {
     for (const [k, v] of Object.entries(sports)) if (now - v.t < 24 * 36e5) sportCache[k] = v.list;
     let done = 0;
     const stats = { summaries: 0, photos: 0, errors: [] };
+    const queue = [];
+    const rest = [];
     for (const n of feed.items) {
+      const ent = store.items[n.link];
+      if (ent && ent.photo && szBadSubjectLabel(ent.photo)) queue.push(n);
+      else rest.push(n);
+    }
+    for (const n of queue.concat(rest)) {
       const sourceText = (n.title + ". " + (n.desc && n.desc.toLowerCase() !== n.title.toLowerCase() ? n.desc : "")).trim();
       const ent = store.items[n.link];
       const keepSummary = ent && ent.v === 3 && szValidSummary(ent.summary, sourceText);
