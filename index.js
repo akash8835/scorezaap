@@ -6270,6 +6270,21 @@ var index_default = {
       }
       return json({ matches, series: ser.slice(0, 6) }, 200, { "Cache-Control": "no-store" });
     }
+    if (path === "/api/fd-probe" && url.searchParams.get("k") === "szprobe-7q4m2x") {
+      const comps = (url.searchParams.get("comps") || FOOT_COMPS.join(",")).split(",").filter((c) => /^[A-Z0-9]{2,4}$/.test(c)).slice(0, 10);
+      const pfd = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
+      const pdt = new Date(Date.now() + 8 * 864e5).toISOString().slice(0, 10);
+      const pr = await fetch("https://api.football-data.org/v4/matches?competitions=" + comps.join(",") + "&dateFrom=" + pfd + "&dateTo=" + pdt, { headers: { "X-Auth-Token": env.FOOTBALL_DATA_KEY || "" } });
+      let out = { status: pr.status };
+      try {
+        const pj = await pr.json();
+        const ms = Array.isArray(pj.matches) ? pj.matches : [];
+        out = { status: pr.status, ok: pr.ok, topKeys: Object.keys(pj), count: ms.length, comps: [...new Set(ms.map((m) => m.competition && m.competition.code))].sort(), sample: ms.slice(0, 3).map((m) => ({ id: m.id, comp: m.competition && m.competition.code, status: m.status })), message: pj.message || null };
+      } catch (e) {
+        out.error = String(e.message).slice(0, 120);
+      }
+      return json(out, 200, { "Cache-Control": "no-store" });
+    }
     if (path === "/api/rankings") {
       const fmt = (url.searchParams.get("format") || "odi").toLowerCase();
       const typ = (url.searchParams.get("type") || "batsmen").toLowerCase();
