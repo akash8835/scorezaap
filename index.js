@@ -1333,7 +1333,24 @@ async function fetchFootball(env, stats, prev) {
   stats.fdStatus = {};
   stats.fdFailed = [];
   let stopped = false;
-  for (const c of FOOT_COMPS) {
+  let single = null;
+  try {
+    const r1 = await szFdFetch(env, `${FOOT_API}/matches?competitions=${FOOT_COMPS.join(",")}&dateFrom=${df}&dateTo=${dt2}`, { headers: h2 });
+    stats.fdSingle = r1.status;
+    const backoff1 = r1.status === 429 || r1.headers.get("X-ScoreZaap-FD-Backoff") === "1";
+    if (backoff1) { stopped = true; stats.backoff = true; }
+    if (r1.ok) {
+      const j1 = await r1.json();
+      if (j1 && Array.isArray(j1.matches)) {
+        single = j1;
+        stats.fdOk = (stats.fdOk || 0) + 1;
+        for (const c of FOOT_COMPS) stats.fdStatus[c] = r1.status;
+      }
+    }
+  } catch { /* fall through to the per-competition path */ }
+  if (single) results.push(single);
+  if (!single && stopped) stats.fdFailed = [...FOOT_COMPS];
+  if (!single && !stopped) for (const c of FOOT_COMPS) {
     if (stopped) { stats.fdFailed.push(c); continue; }
     try {
       const r = await szFdFetch(env, `${FOOT_API}/competitions/${c}/matches?dateFrom=${df}&dateTo=${dt2}`, { headers: h2 });
@@ -6269,21 +6286,6 @@ var index_default = {
         if (label.toLowerCase().includes(q)) ser.push({ kind: k, id: "x", name: label + " standings" });
       }
       return json({ matches, series: ser.slice(0, 6) }, 200, { "Cache-Control": "no-store" });
-    }
-    if (path === "/api/fd-probe" && url.searchParams.get("k") === "szprobe-7q4m2x") {
-      const comps = (url.searchParams.get("comps") || FOOT_COMPS.join(",")).split(",").filter((c) => /^[A-Z0-9]{2,4}$/.test(c)).slice(0, 10);
-      const pfd = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
-      const pdt = new Date(Date.now() + 8 * 864e5).toISOString().slice(0, 10);
-      const pr = await fetch("https://api.football-data.org/v4/matches?competitions=" + comps.join(",") + "&dateFrom=" + pfd + "&dateTo=" + pdt, { headers: { "X-Auth-Token": env.FOOTBALL_DATA_KEY || "" } });
-      let out = { status: pr.status };
-      try {
-        const pj = await pr.json();
-        const ms = Array.isArray(pj.matches) ? pj.matches : [];
-        out = { status: pr.status, ok: pr.ok, topKeys: Object.keys(pj), count: ms.length, comps: [...new Set(ms.map((m) => m.competition && m.competition.code))].sort(), sample: ms.slice(0, 3).map((m) => ({ id: m.id, comp: m.competition && m.competition.code, status: m.status })), message: pj.message || null };
-      } catch (e) {
-        out.error = String(e.message).slice(0, 120);
-      }
-      return json(out, 200, { "Cache-Control": "no-store" });
     }
     if (path === "/api/rankings") {
       const fmt = (url.searchParams.get("format") || "odi").toLowerCase();

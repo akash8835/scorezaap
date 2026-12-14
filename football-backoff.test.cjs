@@ -31,10 +31,15 @@ function db() {
  Object.assign(c,{FOOT_API:'mock',FOOT_COMPS:['PL','ELC','BL1','SA','PD','FL1','DED','PPL','BSA','CL'],FOOT_ESPN_LEAGUES:[],FOOT_TO_ESPN:{},szFootballReconcile:async()=>{}});
  vm.runInContext(source.slice(start,end),c);
  database.until=0;calls=0;responder=()=>new Response(null,{status:429});const stats={};await assert.rejects(c.fetchFootball({DB:database},stats,[]));assert.equal(calls,1);assert.equal(stats.fdFailed.length,10);assert.equal(stats.backoff,true);
- now+=61000;database.until=0;calls=0;responder=()=>new Response(JSON.stringify({matches:[]}));await assert.rejects(c.fetchFootball({DB:database},{},[]));assert.equal(calls,10);
+ now+=61000;database.until=0;calls=0;responder=()=>new Response(JSON.stringify({matches:[]}));await assert.rejects(c.fetchFootball({DB:database},{},[]));assert.equal(calls,1);
+ // One request covers every competition when the filter is accepted.
+ database.until=0;calls=0;responder=()=>new Response(JSON.stringify({matches:[{id:1,homeTeam:{name:'A'},awayTeam:{name:'B'},score:{},status:'TIMED',competition:{code:'PL'},utcDate:'2030-01-01'}]}));
+ const one=await c.fetchFootball({DB:database},{},[]);assert.equal(calls,1);assert.equal(one.length,1);
+ // A rejected single request falls back to the per-competition loop.
+ database.until=0;calls=0;responder=()=>new Response(null,{status:500});await assert.rejects(c.fetchFootball({DB:database},{},[]));assert.equal(calls,11);
  // Partial success preserves cached fixtures for failed or skipped competitions.
- database.until=0;calls=0;responder=()=>calls===1?new Response(JSON.stringify({matches:[{id:1,homeTeam:{name:'A'},awayTeam:{name:'B'},score:{},status:'TIMED',competition:{code:'PL'},utcDate:'2030-01-01'}]})):new Response(null,{status:429});
- const prev=[{id:'2',comp:'ELC',status:'upcoming',start:'2030-01-02'}];const st={};const matches=await c.fetchFootball({DB:database},st,prev);assert.equal(calls,2);assert.equal(matches.length,2);assert.equal(st.keptFromCache,1);
- assert.equal((source.match(/szFdFetch\(env2?, `/g)||[]).length,4);
+ database.until=0;calls=0;responder=()=>calls===1?new Response(null,{status:500}):(calls===2?new Response(JSON.stringify({matches:[{id:1,homeTeam:{name:'A'},awayTeam:{name:'B'},score:{},status:'TIMED',competition:{code:'PL'},utcDate:'2030-01-01'}]})):new Response(null,{status:429}));
+ const prev=[{id:'2',comp:'ELC',status:'upcoming',start:'2030-01-02'}];const st={};const matches=await c.fetchFootball({DB:database},st,prev);assert.equal(calls,3);assert.equal(matches.length,2);assert.equal(st.keptFromCache,1);
+ assert.equal((source.match(/szFdFetch\(env2?, `/g)||[]).length,5);
  console.log('football backoff: cooldown, reset parsing, storage failure, concurrent success, fail-fast, coverage and cached-fixture tests passed');
 })().catch(e=>{console.error(e);process.exitCode=1;});
