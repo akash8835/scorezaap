@@ -5373,7 +5373,7 @@ function szCandidates(text) {
     const clean = m[1].replace(/['’]s$/, "");
     if (words.length < 2 || SZ_NAME_STOP.has(words[0])) continue;
     if (SZ_PLACE_PHRASES.has(clean.toLowerCase().replace(/\s+/g, " "))) continue;
-    if (words.some((w) => SZ_NAME_STOP.has(w) && words.length === 2)) continue;
+    if (words.some((w) => SZ_NAME_STOP.has(w))) continue;
     if (!out.includes(clean)) out.push(clean);
   }
   return out.slice(0, 3);
@@ -5383,7 +5383,7 @@ function szBadSubjectLabel(p) {
   if (!p || p.kind !== "subject" || !p.label) return false;
   const label = String(p.label).trim();
   if (SZ_PLACE_PHRASES.has(label.toLowerCase().replace(/\s+/g, " "))) return true;
-  return SZ_NAME_STOP.has(label.split(/\s+/)[0]);
+  return label.split(/\s+/).some((w) => SZ_NAME_STOP.has(w));
 }
 __name(szBadSubjectLabel, "szBadSubjectLabel");
 var SZ_LICENCE_OK = /^(cc0|public domain|pd[- ]|cc[- ]by(-sa)?[- ][234]\.\d|cc[- ]by(-sa)?[- ]\d\.\d)/i;

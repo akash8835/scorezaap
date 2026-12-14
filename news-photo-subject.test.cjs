@@ -81,3 +81,10 @@ assert.equal(c.szVerifyCommons(clubPage, ['nottingham', 'forest'], ['football'],
 const personPage = page({ title: 'File:Jeremiah Smith 2024.jpg', cats: 'Jeremiah Smith (American football)|CC-Zero', lic: 'CC0', licUrl: 'http://creativecommons.org/publicdomain/zero/1.0/deed.en' });
 assert.ok(c.szVerifyCommons(personPage, ['jeremiah', 'smith'], ['football'], 'Jeremiah Smith'), 'a real person photo still passes');
 console.log('5 category-identity cases passed');
+
+// A stop word anywhere in the phrase rules it out, not only in a two-word name.
+assert.ok(!c2.szCandidates('Vijay Hazare Trophy round-up as teams chase semis').includes('Vijay Hazare Trophy'), 'a tournament name is not a person');
+assert.ok(c2.szCandidates('Shedeur Sanders throws for three touchdowns').includes('Shedeur Sanders'), 'a plain two-word name survives');
+assert.equal(c3.szBadSubjectLabel({ kind: 'subject', label: 'Vijay Hazare Trophy' }), true, 'a stored tournament label is stale');
+assert.equal(c3.szBadSubjectLabel({ kind: 'subject', label: 'Deion Sanders' }), false, 'a stored person label is fine');
+console.log('4 multi-word cases passed');
