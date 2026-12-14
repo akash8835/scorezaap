@@ -5545,7 +5545,7 @@ async function szEnrichRun(env) {
       const sourceText = (n.title + ". " + (n.desc && n.desc.toLowerCase() !== n.title.toLowerCase() ? n.desc : "")).trim();
       const ent = store.items[n.link];
       const keepSummary = ent && ent.v === 3 && szValidSummary(ent.summary, sourceText);
-      if (keepSummary && ent.pv === 7) continue;
+      if (keepSummary && ent.pv === 7 && !szBadSubjectLabel(ent.photo)) continue;
       if (done >= (keepSummary ? 6 : 2)) break;
       done++;
       const e = { v: 3, pv: 7, t: now, summary: keepSummary ? ent.summary : "", photo: null };
