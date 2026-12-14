@@ -35,6 +35,11 @@ function db() {
  // One request covers every competition when the filter is accepted.
  database.until=0;calls=0;responder=()=>new Response(JSON.stringify({matches:[{id:1,homeTeam:{name:'A'},awayTeam:{name:'B'},score:{},status:'TIMED',competition:{code:'PL'},utcDate:'2030-01-01'}]}));
  const one=await c.fetchFootball({DB:database},{},[]);assert.equal(calls,1);assert.equal(one.length,1);
+ // A cooldown earned by page-view bursts does not blank the score cycle: the
+ // single request bypasses the gate and still honours a real 429.
+ database.until=now+300000;calls=0;responder=()=>new Response(JSON.stringify({matches:[{id:9,homeTeam:{name:'X'},awayTeam:{name:'Y'},score:{},status:'TIMED',competition:{code:'PL'},utcDate:'2030-01-01'}]}));
+ const viaGate=await c.fetchFootball({DB:database},{},[]);assert.equal(calls,1);assert.equal(viaGate.length,1);
+ database.until=0;calls=0;
  // A rejected single request falls back to the per-competition loop.
  database.until=0;calls=0;responder=()=>new Response(null,{status:500});await assert.rejects(c.fetchFootball({DB:database},{},[]));assert.equal(calls,11);
  // Partial success preserves cached fixtures for failed or skipped competitions.

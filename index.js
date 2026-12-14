@@ -1302,14 +1302,17 @@ function szFdResetAt(headers, now) {
   // Missing/invalid reset evidence: 60s is a policy cooldown, not a known reset.
   return Math.ceil(now + (positive.length ? Math.max(...positive) : 60000));
 }
-async function szFdFetch(env, url, options) {
+async function szFdFetch(env, url, options, opts) {
   const blocked = () => new Response(null, { status: 503, headers: { "X-ScoreZaap-FD-Backoff": "1" } });
-  if ((szFdLocalBackoff.get(env) || 0) > Date.now()) return blocked();
-  if (!env.DB) return blocked();
-  try {
-    const row = await env.DB.prepare("SELECT value FROM sz_automation WHERE id=?").bind("fd_blocked_until").first();
-    if (row && Number(row.value) > Date.now()) return blocked();
-  } catch { return blocked(); } // Storage failure: use the caller's cached fallback.
+  const bypassGate = !!(opts && opts.bypassGate);
+  if (!bypassGate) {
+    if ((szFdLocalBackoff.get(env) || 0) > Date.now()) return blocked();
+    if (!env.DB) return blocked();
+    try {
+      const row = await env.DB.prepare("SELECT value FROM sz_automation WHERE id=?").bind("fd_blocked_until").first();
+      if (row && Number(row.value) > Date.now()) return blocked();
+    } catch { return blocked(); } // Storage failure: use the caller's cached fallback.
+  }
   const response = await fetch(url, options);
   if (response.status === 429) {
     const until = szFdResetAt(response.headers, Date.now());
@@ -1335,7 +1338,7 @@ async function fetchFootball(env, stats, prev) {
   let stopped = false;
   let single = null;
   try {
-    const r1 = await szFdFetch(env, `${FOOT_API}/matches?competitions=${FOOT_COMPS.join(",")}&dateFrom=${df}&dateTo=${dt2}`, { headers: h2 });
+    const r1 = await szFdFetch(env, `${FOOT_API}/matches?competitions=${FOOT_COMPS.join(",")}&dateFrom=${df}&dateTo=${dt2}`, { headers: h2 }, { bypassGate: true });
     stats.fdSingle = r1.status;
     const backoff1 = r1.status === 429 || r1.headers.get("X-ScoreZaap-FD-Backoff") === "1";
     if (backoff1) { stopped = true; stats.backoff = true; }
