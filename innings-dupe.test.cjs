@@ -13,6 +13,7 @@ const a = src.indexOf('function betterScore');
 const end = src.indexOf('\n', src.lastIndexOf('(applyHtmlScore, "applyHtmlScore");')) + 1;
 assert(a > 0 && end > a, 'could not slice betterScore/applyMiniScore');
 vm.runInContext(top + stub + src.slice(a, end), c);
+vm.runInContext(src.slice(src.indexOf('var SZ_MATCH_INPROGRESS_TEXT'),src.indexOf('function szMatchFacts(')),c);
 let n = 0;
 
 const NSW204 = { team: 'New South Wales', runs: 204, wkts: 10, overs: 47.2 };

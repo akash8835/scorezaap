@@ -14,6 +14,7 @@ const a = src.indexOf('function betterScore');
 const end = src.indexOf('\n', src.lastIndexOf('(applyHtmlScore, "applyHtmlScore");')) + 1;
 assert(a > 0 && end > a, 'could not slice betterScore/applyMiniScore');
 vm.runInContext(top + stub + src.slice(a, end), c);
+vm.runInContext(src.slice(src.indexOf('var SZ_MATCH_INPROGRESS_TEXT'),src.indexOf('function szMatchFacts(')),c);
 let n = 0;
 
 // 1 the live shape: one innings under two spellings collapses to one row

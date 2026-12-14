@@ -1,6 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const src=fs.readFileSync('index.js','utf8'),c=vm.createContext({Date,JSON,console,__name:f=>f,__name2:f=>f,__name22:f=>f,__name222:f=>f,__name2222:f=>f,__name22222:f=>f,__name222222:f=>f,__name2222222:f=>f,__name22222222:f=>f});
 vm.runInContext(src.slice(0,src.indexOf('// KV quota fix:')),c);
+vm.runInContext(src.slice(src.indexOf('var SZ_MATCH_INPROGRESS_TEXT'),src.indexOf('function szMatchFacts(')),c);
 vm.runInContext(src.slice(src.indexOf('var SZ_MANUAL_CRICKET_RESULTS'),src.indexOf('async function szLiveOverlay')),c);
 vm.runInContext(src.slice(src.indexOf('function cbzMiniScorecard('),src.indexOf('async function cbzMiniScorecardFetch')),c);
 vm.runInContext(src.slice(src.indexOf('function betterScore'),src.indexOf('function applyHtmlScore')),c);

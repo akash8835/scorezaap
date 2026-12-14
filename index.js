@@ -4269,6 +4269,10 @@ function applyMiniScore(lm, s) {
     lm.statusText = "Live now";
     changed = true;
   }
+  if (lm.status !== "finished" && szMatchStatusConclusive("cricket", lm.statusText)) {
+    lm.status = "finished";
+    changed = true;
+  }
   return changed;
 }
 __name(applyMiniScore, "applyMiniScore");
@@ -4318,6 +4322,10 @@ function applyHtmlScore(lm, s, matchType) {
     }
   } else if (s.result && lm.statusText !== s.result) {
     lm.statusText = s.result;
+    changed = true;
+  }
+  if (lm.status !== "finished" && szMatchStatusConclusive("cricket", lm.statusText)) {
+    lm.status = "finished";
     changed = true;
   }
   return changed;

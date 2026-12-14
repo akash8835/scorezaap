@@ -2,6 +2,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const src=fs.readFileSync('index.js','utf8');
 const c=vm.createContext({__name:f=>f,__name2:f=>f,__name22:f=>f,__name222:f=>f,__name2222:f=>f,__name22222:f=>f,__name222222:f=>f,__name2222222:f=>f,__name22222222:f=>f});
 vm.runInContext(src.slice(0,src.indexOf('// KV quota fix:')),c);
+vm.runInContext(src.slice(src.indexOf('var SZ_MATCH_INPROGRESS_TEXT'),src.indexOf('function szMatchFacts(')),c);
 vm.runInContext(src.slice(src.indexOf('function betterScore'),src.indexOf('function applyHtmlScore')),c);
 const match=(status='upcoming')=>({id:'cbz_170713',status,statusText:'Pakistan opt to bowl',scores:[{inning:'SL 1',value:'86/7 (30.1)'}],matchType:'TEST',home:{name:'Sri Lanka',short:'SL'},away:{name:'Pakistan',short:'PAK'}});
 const card=(runs=86,wkts=7,overs=30.1,status='Pakistan opt to bowl',complete=false)=>({complete,status,innings:[{team:'Sri Lanka',runs,wkts,overs}]});

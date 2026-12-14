@@ -14,6 +14,7 @@ const stub='const __name=__name2=__name22=__name222=__name2222=__name22222=__nam
 const c=vm.createContext({});
 const top=src.slice(0,src.indexOf('// KV quota fix:'));
 vm.runInContext(top+stub+src.slice(a,end),c);
+vm.runInContext(src.slice(src.indexOf('var SZ_MATCH_INPROGRESS_TEXT'),src.indexOf('function szMatchFacts(')),c);
 let n=0;
 // 1 chase starting while only innings 1 is stored -> "BRHW 1", never "BRHW 2"
 {
