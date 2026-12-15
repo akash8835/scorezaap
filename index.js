@@ -5741,6 +5741,18 @@ function szIstStamp(iso) {
   return t ? t + " IST" : "";
 }
 __name(szIstStamp, "szIstStamp");
+function szInsertAfterHero(page, block) {
+  // The editorial pages open with the site nav, then their own title hero.
+  // A late block (headline list, notebook) belongs under that title, not above
+  // it and not between <main> and the nav.
+  const nav = page.indexOf("</nav>");
+  if (nav < 0) return page.replace(/<main[^>]*>/, (m) => m + block);
+  const heroEnd = page.indexOf("</section>", nav);
+  if (heroEnd < 0) return page.slice(0, nav + 6) + block + page.slice(nav + 6);
+  const cut = heroEnd + "</section>".length;
+  return page.slice(0, cut) + block + page.slice(cut);
+}
+__name(szInsertAfterHero, "szInsertAfterHero");
 function szHeadlineBlock(data, enr) {
   if (!data?.items?.length) return '<section class="hero"><h2>Latest source headlines</h2><p>Waiting for verified source feeds. Original reports below remain available.</p></section>';
   enr = enr || {};
@@ -5849,7 +5861,7 @@ var index_default = {
       let page2 = szNewsPage(path === "/news" ? "" : path.slice(6));
       if (path === "/news" && page2) {
         const block = szHeadlineBlock(await szAutoGet(env, "headlines"), (await szAutoGet(env, "enrich"))?.items);
-        page2 = page2.includes("</nav>") ? page2.replace("</nav>", (n) => n + block) : page2.replace(/<main[^>]*>/, (m) => m + block);
+        page2 = szInsertAfterHero(page2, block);
       }
       return page2 ? htmlOut(page2, { "Cache-Control": "public, max-age=60" }) : new Response('<!doctype html><html><head><title>News not found - ScoreZaap</title><meta name="robots" content="noindex"></head><body><h1>News not found</h1><a href="/news">Browse news</a></body></html>', { status: 404, headers: { "Content-Type": "text/html;charset=UTF-8" } });
     }
@@ -5879,7 +5891,7 @@ var index_default = {
         const archive = szDailyArchiveHtml(dailyPosts, pageNo, dailyTotal, pageSize);
         if (archive) page2 = page2.replace("</nav>", "</nav>" + archive);
       }
-      page2 = page2.includes("</nav>") ? page2.replace("</nav>", (n) => n + '<section class="hero"><h2>Daily scoreboard notebook</h2><p>One evolving daily notebook, based only on recent match records. No invented reports.</p><a href="/blog/scoreboard-notebook">Read the latest notebook</a></section>') : page2.replace(/<main[^>]*>/, (m) => m + '<section class="hero"><h2>Daily scoreboard notebook</h2><p>One evolving daily notebook, based only on recent match records. No invented reports.</p><a href="/blog/scoreboard-notebook">Read the latest notebook</a></section>');
+      page2 = szInsertAfterHero(page2, '<section class="hero"><h2>Daily scoreboard notebook</h2><p>One evolving daily notebook, based only on recent match records. No invented reports.</p><a href="/blog/scoreboard-notebook">Read the latest notebook</a></section>');
       return page2 ? htmlOut(page2, { "Cache-Control": "public, max-age=300" }) : new Response('<!doctype html><html lang="en"><head><title>Guide not found - ScoreZaap</title><meta name="robots" content="noindex"></head><body><h1>Guide not found</h1><a href="/blog">Browse sports guides</a></body></html>', { status: 404, headers: { "Content-Type": "text/html;charset=UTF-8" } });
     }
     if (path === "/robots.txt") {
