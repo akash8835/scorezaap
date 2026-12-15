@@ -5849,7 +5849,7 @@ var index_default = {
       let page2 = szNewsPage(path === "/news" ? "" : path.slice(6));
       if (path === "/news" && page2) {
         const block = szHeadlineBlock(await szAutoGet(env, "headlines"), (await szAutoGet(env, "enrich"))?.items);
-        page2 = page2.replace(/<main[^>]*>/, (m) => m + block);
+        page2 = page2.includes("</nav>") ? page2.replace("</nav>", (n) => n + block) : page2.replace(/<main[^>]*>/, (m) => m + block);
       }
       return page2 ? htmlOut(page2, { "Cache-Control": "public, max-age=60" }) : new Response('<!doctype html><html><head><title>News not found - ScoreZaap</title><meta name="robots" content="noindex"></head><body><h1>News not found</h1><a href="/news">Browse news</a></body></html>', { status: 404, headers: { "Content-Type": "text/html;charset=UTF-8" } });
     }
@@ -5879,7 +5879,7 @@ var index_default = {
         const archive = szDailyArchiveHtml(dailyPosts, pageNo, dailyTotal, pageSize);
         if (archive) page2 = page2.replace("</nav>", "</nav>" + archive);
       }
-      if (path === "/blog" && page2 && await szAutoGet(env, "notebook")) page2 = page2.replace(/<main[^>]*>/, (m) => m + '<section class="hero"><h2>Daily scoreboard notebook</h2><p>One evolving daily notebook, based only on recent match records. No invented reports.</p><a href="/blog/scoreboard-notebook">Read the latest notebook</a></section>');
+      page2 = page2.includes("</nav>") ? page2.replace("</nav>", (n) => n + '<section class="hero"><h2>Daily scoreboard notebook</h2><p>One evolving daily notebook, based only on recent match records. No invented reports.</p><a href="/blog/scoreboard-notebook">Read the latest notebook</a></section>') : page2.replace(/<main[^>]*>/, (m) => m + '<section class="hero"><h2>Daily scoreboard notebook</h2><p>One evolving daily notebook, based only on recent match records. No invented reports.</p><a href="/blog/scoreboard-notebook">Read the latest notebook</a></section>');
       return page2 ? htmlOut(page2, { "Cache-Control": "public, max-age=300" }) : new Response('<!doctype html><html lang="en"><head><title>Guide not found - ScoreZaap</title><meta name="robots" content="noindex"></head><body><h1>Guide not found</h1><a href="/blog">Browse sports guides</a></body></html>', { status: 404, headers: { "Content-Type": "text/html;charset=UTF-8" } });
     }
     if (path === "/robots.txt") {
