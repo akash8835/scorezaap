@@ -3383,7 +3383,7 @@ body{color:var(--txt);font-family:Inter,system-ui,sans-serif;min-height:100vh}
 header{padding:calc(16px + env(safe-area-inset-top)) 2px 12px;display:flex;align-items:center;gap:12px}
 .back{width:40px;height:40px;border-radius:14px;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:17px;cursor:pointer;color:var(--txt);text-decoration:none}
 .brand{font:700 19px Space Grotesk}.brand span{color:var(--lime)}
-h2{font:700 20px Space Grotesk;margin:8px 2px 4px}
+h1,h2{font:700 20px Space Grotesk;margin:8px 2px 4px}
 .upd{font-size:11.5px;color:var(--dim);margin:0 2px 12px}
 .chips{display:flex;gap:8px;margin-bottom:10px;overflow-x:auto;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
 .chip{border:1px solid var(--line);background:var(--card);color:var(--dim);border-radius:20px;padding:8px 16px;font:600 12.5px Inter;cursor:pointer;white-space:nowrap}
@@ -3411,7 +3411,7 @@ h2{font:700 20px Space Grotesk;margin:8px 2px 4px}
 <body><div class="bgfx" aria-hidden="true"><i class="base"></i><i class="aur"></i><i class="aur b"></i><i class="grid"></i><span></span><span></span><span></span><u class="pt p1"></u><u class="pt p2"></u><u class="pt p3"></u><u class="pt p4"></u><u class="pt p5"></u><u class="pt p6"></u></div><script>document.documentElement.dataset.theme=localStorage.sztheme||(matchMedia("(prefers-color-scheme: light)").matches?"light":"dark");<\/script>
 <div class="wrap">
  <header><a class="back" href="/">\u2190</a><div class="brand">Score<span>Zaap</span></div></header>
- <h2>ICC Player Rankings</h2>
+ <h1>ICC Player Rankings</h1>
  <div class="upd" id="upd">Loading...</div>
  <div class="chips" id="fchips"></div>
  <div class="chips" id="tchips"></div>
@@ -3822,6 +3822,11 @@ function hero(d){
  if(SPORT==='cricket'){cls=d.ended?'':(d.started?'live':'up');txt=d.ended?d.status:(d.started?(d.status||'Live now'):(d.status||'Match yet to begin'))}
  else if(SPORT==='football'){txt=d.status==='IN_PLAY'?'Live now':d.status==='PAUSED'?'Half-time':d.status==='FINISHED'?(d.winner?(d.winner==='Draw'?'Full-time \xB7 Draw':d.winner+' won'):'Full-time'):d.status;cls=live?'live':(d.status==='FINISHED'?'':'up')}
  else{cls=live?'live':(d.state==='finished'?'':'up');txt=d.state==='finished'?(d.status||'Final'):(live?(d.status||'Live'):(d.status||'Upcoming'))}
+ // A short-format status line is often just the toss ("Australia Women opt to
+ // field"). Once runs are on the board that says nothing about the state of
+ // play, so lead with the state the score shows and keep the toss underneath.
+ let tossNote='';
+ if(SPORT==='cricket'&&d.started&&!d.ended&&/\bopt(?:ed)? to (?:bowl|bat|field)\b/i.test(txt)&&!/day \d|session|innings break|stumps|drinks|rain|delay|revised|target/i.test(txt)&&(d.innings||[]).some(function(i){return Number(i.r)>0||Number(i.w)>0})){tossNote=txt;txt='In progress'}
  let sb='';
  const h=d.homeCrest||(d.home&&d.home.logo),a=d.awayCrest||(d.away&&d.away.logo);
  const score=d.bigScore||d.fullTime||(d.scores&&d.scores[0]?d.scores[0].value:null);
@@ -3835,7 +3840,7 @@ function hero(d){
  }
  const bits=(d.title||'').split(', ');
  const main=bits.shift();
- return '<div class="hero '+SPORT+' fadeup"><button class="sharebtn" onclick="shareMatch()" title="Share">\u2197\uFE0E Share</button><div class="mtitle">'+esc(main)+'</div>'+(bits.length?'<div class="msub">'+esc(bits.join(', '))+'</div>':'')+sb+enrichStrip(d)+'<div class="status '+cls+'">'+esc(txt)+'</div></div>';
+ return '<div class="hero '+SPORT+' fadeup"><button class="sharebtn" onclick="shareMatch()" title="Share">\u2197\uFE0E Share</button><div class="mtitle">'+esc(main)+'</div>'+(bits.length?'<div class="msub">'+esc(bits.join(', '))+'</div>':'')+sb+enrichStrip(d)+'<div class="status '+cls+'">'+esc(txt)+'</div>'+(tossNote?'<div class="statusnote" style="font-size:12px;opacity:.72;margin-top:6px">'+esc(tossNote)+'</div>':'')+'</div>';
 }
 function batTable(inn){
  return '<table><tr><th>Batter</th><th>R</th><th>B</th><th>4s</th><th>6s</th><th>SR</th></tr>'+
