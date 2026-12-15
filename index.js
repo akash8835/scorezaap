@@ -3836,7 +3836,7 @@ function hero(d){
  // Scorecard tab, and the fallback note promised "final innings totals are
  // shown above" with nothing above. List them in the match's own order.
  if(SPORT==='cricket'&&Array.isArray(d.innings)&&d.innings.length){
-  sb='<div class="estrip hinn">'+d.innings.map(i=>'<span class="echip"><b>'+esc(i.inning)+'</b> '+esc(String(i.r))+'/'+esc(String(i.w))+' <small style="opacity:.7">'+esc(String(i.o))+' ov</small></span>').join('')+'</div>';
+  sb='<div class="estrip hinn">'+d.innings.map(i=>'<span class="echip"><b>'+esc(i.inning)+'</b> '+esc(String(i.r))+'/'+esc(String(i.w))+' <small style="opacity:.7">'+esc(i.o==null?'':String(i.o))+(i.o==null||i.o===''?'':' ov')+'</small></span>').join('')+'</div>';
  }
  const bits=(d.title||'').split(', ');
  const main=bits.shift();
@@ -3859,14 +3859,14 @@ function fowBlock(inn){
 function cricScorecard(d){
  if(!SCARD||!SCARD.innings||!SCARD.innings.length){
   const note=SCARD?'<div class="note">Scorecard will appear once play begins.</div>':(d.ended?'<div class="note">Full scorecard for this match is not available from the score provider. Final innings totals are shown above.</div>':'<div class="note">Full scorecard for this match is not available yet. Innings totals above are live.</div>');
-  const fallback=(d.innings&&d.innings.length)?'<div class="inncard" style="padding:14px 16px">'+d.innings.map(i=>'<div style="padding:7px 0;display:flex;justify-content:space-between"><span style="color:var(--dim);font-size:13px">'+esc(i.inning)+'</span><b class="innscore" style="font-size:18px">'+esc(String(i.r))+'/'+esc(String(i.w))+'<small>'+esc(String(i.o))+' ov</small></b></div>').join('')+'</div>':'';
+  const fallback=(d.innings&&d.innings.length)?'<div class="inncard" style="padding:14px 16px">'+d.innings.map(i=>'<div style="padding:7px 0;display:flex;justify-content:space-between"><span style="color:var(--dim);font-size:13px">'+esc(i.inning)+'</span><b class="innscore" style="font-size:18px">'+esc(String(i.r))+'/'+esc(String(i.w))+'<small>'+esc(i.o==null?'':String(i.o))+(i.o==null||i.o===''?'':' ov')+'</small></b></div>').join('')+'</div>':'';
   return '<div class="pane">'+fallback+note+'</div>';
  }
  if(CINN>=SCARD.innings.length)CINN=0;
  const inn=SCARD.innings[CINN];
  const chips='<div class="chips">'+SCARD.innings.map((i,x)=>'<button class="chip '+(CINN===x?'on':'')+'" data-inn="'+x+'">'+esc(i.team)+'</button>').join('')+'</div>';
  return '<div class="pane fadeup">'+chips+
- '<div class="inncard"><div class="innhead"><span class="innteam"><a href="/team/cricket/'+encodeURIComponent(inn.team)+'">'+esc(inn.team)+'</a></span><span class="innscore">'+inn.runs+'/'+inn.wkts+'<small>'+esc(String(inn.overs))+' ov</small></span></div>'+
+ '<div class="inncard"><div class="innhead"><span class="innteam"><a href="/team/cricket/'+encodeURIComponent(inn.team)+'">'+esc(inn.team)+'</a></span><span class="innscore">'+inn.runs+'/'+inn.wkts+'<small>'+esc(inn.overs==null?'':String(inn.overs))+(inn.overs==null||inn.overs===''?'':' ov')+'</small></span></div>'+
  batTable(inn)+bowlTable(inn)+fowBlock(inn)+'</div></div>';
 }
 function commPane(){
