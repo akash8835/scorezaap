@@ -5878,6 +5878,7 @@ var index_default = {
     if (path === "/blog/" || /^\/blog\/[^/]+\/$/.test(path)) return Response.redirect("https://" + url.host + path.replace(/\/$/, ""), 301);
     if (path === "/blog" || path.startsWith("/blog/")) {
       let page2 = szBlogPage(path === "/blog" ? "" : path.slice(6));
+      let late = "";
       if (path === "/blog" && page2) {
         const pageNo = Math.max(1, Math.min(5000, Number.parseInt(url.searchParams.get("daily_page") || "1", 10) || 1));
         const matchPage = Math.max(1, Math.min(5000, Number.parseInt(url.searchParams.get("match_page") || "1", 10) || 1));
@@ -5885,13 +5886,13 @@ var index_default = {
         const matchTotal = await szMatchCount(env);
         const matchPosts = await szMatchListPosts(env, pageSize, (matchPage - 1) * pageSize);
         const matchArchive = szMatchArchiveHtml(matchPosts, matchPage, matchTotal, pageSize);
-        if (matchArchive) page2 = page2.replace("</nav>", "</nav>" + matchArchive);
         const dailyTotal = await szDailyPostCount(env);
         const dailyPosts = await szDailyListPosts(env, pageSize, (pageNo - 1) * pageSize);
         const archive = szDailyArchiveHtml(dailyPosts, pageNo, dailyTotal, pageSize);
-        if (archive) page2 = page2.replace("</nav>", "</nav>" + archive);
+        late = [matchArchive, archive].filter(Boolean).join("");
       }
-      page2 = szInsertAfterHero(page2, '<section class="hero"><h2>Daily scoreboard notebook</h2><p>One evolving daily notebook, based only on recent match records. No invented reports.</p><a href="/blog/scoreboard-notebook">Read the latest notebook</a></section>');
+      if (path === "/blog" && page2 && await szAutoGet(env, "notebook")) late = '<section class="hero"><h2>Daily scoreboard notebook</h2><p>One evolving daily notebook, based only on recent match records. No invented reports.</p><a href="/blog/scoreboard-notebook">Read the latest notebook</a></section>' + late;
+      if (late && page2) page2 = szInsertAfterHero(page2, late);
       return page2 ? htmlOut(page2, { "Cache-Control": "public, max-age=300" }) : new Response('<!doctype html><html lang="en"><head><title>Guide not found - ScoreZaap</title><meta name="robots" content="noindex"></head><body><h1>Guide not found</h1><a href="/blog">Browse sports guides</a></body></html>', { status: 404, headers: { "Content-Type": "text/html;charset=UTF-8" } });
     }
     if (path === "/robots.txt") {

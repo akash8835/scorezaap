@@ -10,23 +10,26 @@ const out = ctx.szInsertAfterHero(page, block);
 
 assert.ok(out.includes('Headlines'), 'the block still renders');
 assert.ok(out.indexOf('</nav>') < out.indexOf('<h1>'), 'the nav stays above the page title');
-assert.ok(out.indexOf('<h1>') < out.indexOf('Headlines'), 'the headline block sits below the page title');
-assert.ok(out.indexOf('Headlines') < out.indexOf('class="postcard"'), 'the headline block sits above the post grid');
+assert.ok(out.indexOf('<h1>') < out.indexOf('Headlines'), 'the late block sits below the page title');
+assert.ok(out.indexOf('Headlines') < out.indexOf('class="postcard"'), 'the late block sits above the post grid');
 assert.equal(out.replace(block, ''), page, 'nothing else in the page changes');
 
-// No hero section: the block follows the nav rather than vanishing.
 const bare = '<main class="blogwrap"><nav class="blognav"><a href="/">Live scores</a></nav><p>Body</p></main>';
 const kept = ctx.szInsertAfterHero(bare, block);
 assert.ok(kept.includes('Headlines'), 'the block survives a page with no hero section');
 assert.ok(kept.indexOf('</nav>') < kept.indexOf('Headlines'), 'the nav still comes first there');
 
-// No nav at all: keep the old top-of-main placement instead of dropping the block.
 const noNav = '<main class="blogwrap"><section class="hero"><h1>Title</h1></section></main>';
 const fallback = ctx.szInsertAfterHero(noNav, block);
 assert.ok(fallback.includes('Headlines'), 'the block survives a page with no nav');
 assert.ok(fallback.indexOf('<main') < fallback.indexOf('Headlines'), 'it lands inside main');
 
-// Both routes that inject a late block go through the helper.
-assert.equal((src.match(/page2 = szInsertAfterHero\(page2,/g) || []).length, 2, 'news headlines and blog notebook both use the helper');
+// The /news headline list goes through the helper.
+assert.ok(src.includes('page2 = szInsertAfterHero(page2, block);'), 'news headlines use the helper');
+// The /blog late blocks keep their guard and are inserted once, in a fixed order.
+assert.ok(src.includes('if (path === "/blog" && page2 && await szAutoGet(env, "notebook")) late = '), 'the notebook block is still gated on a stored notebook');
+assert.ok(src.includes('late = [matchArchive, archive].filter(Boolean).join("");'), 'both blog archives still render');
+assert.ok(src.includes('if (late && page2) page2 = szInsertAfterHero(page2, late);'), 'the blog late blocks are inserted once, through the helper');
+assert.ok(/notebook"\)\) late = '<section class="hero"><h2>Daily scoreboard notebook<\/h2>[\s\S]*\+ late;/.test(src), 'the notebook leads the blog late blocks');
 assert.ok(!/page2\.replace\(\/<main/.test(src), 'no route injects straight after <main> any more');
-console.log('news/blog block placement: 11 cases passed');
+console.log('news/blog block placement: 14 cases passed');
