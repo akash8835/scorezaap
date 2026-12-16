@@ -30,3 +30,13 @@ assert.ok(!html.includes('In progress'),'football keeps its own wording');
 assert.ok(src.includes('<h1>ICC Player Rankings</h1>'),'rankings page has an h1');
 assert.ok(src.includes('h1,h2{font:700 20px Space Grotesk;margin:8px 2px 4px}'),'the h1 keeps the page heading style');
 console.log('match hero toss note + rankings heading: 11 cases passed');
+
+// The match page embeds this code inside a JS string, so a backslash escape in a
+// regex would reach the browser as a control character and the rule would never
+// fire (a real regression: the word-boundary escape arrived as a backspace).
+const block = src.slice(src.indexOf('let tossNote='), src.indexOf(' let sb=', src.indexOf('let tossNote=')));
+assert.ok(!/\\[bdsw]/.test(block), 'the toss rule carries no backslash escapes: ' + (block.match(/\\[bdsw]/) || [''])[0]);
+assert.ok(/\/opt\(\?:ed\)\? to \(\?:bowl\|bat\|field\)\/i/.test(block), 'the toss phrase is matched literally');
+assert.ok(/day \[0-9\]/.test(block), 'the day-of-match guard uses a literal digit class');
+assert.ok(!/[\x00-\x08\x0b\x0c\x0e-\x1f]/.test(block), 'no control characters in the source block');
+console.log('toss rule carries no escapes: 4 cases passed');

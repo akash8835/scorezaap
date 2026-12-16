@@ -3826,7 +3826,10 @@ function hero(d){
  // field"). Once runs are on the board that says nothing about the state of
  // play, so lead with the state the score shows and keep the toss underneath.
  let tossNote='';
- if(SPORT==='cricket'&&d.started&&!d.ended&&/\bopt(?:ed)? to (?:bowl|bat|field)\b/i.test(txt)&&!/day \d|session|innings break|stumps|drinks|rain|delay|revised|target/i.test(txt)&&(d.innings||[]).some(function(i){return Number(i.r)>0||Number(i.w)>0})){tossNote=txt;txt='In progress'}
+ // No backslash escapes in these patterns: the page embeds this code inside a
+ // JS string, where a word-boundary escape arrives as a backspace character
+ // and the rule silently never fires.
+ if(SPORT==='cricket'&&d.started&&!d.ended&&/opt(?:ed)? to (?:bowl|bat|field)/i.test(txt)&&!/day [0-9]|session|innings break|stumps|drinks|rain|delay|revised|target/i.test(txt)&&(d.innings||[]).some(function(i){return Number(i.r)>0||Number(i.w)>0})){tossNote=txt;txt='In progress'}
  let sb='';
  const h=d.homeCrest||(d.home&&d.home.logo),a=d.awayCrest||(d.away&&d.away.logo);
  const score=d.bigScore||d.fullTime||(d.scores&&d.scores[0]?d.scores[0].value:null);
