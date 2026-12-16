@@ -2847,10 +2847,22 @@ function localTime(t){try{return new Date(t).toLocaleTimeString('en-IN',{hour:'n
 const ICONS={};
 function teamRow(t,score){const img=t.logo?'<img src="'+esc(t.logo)+'" alt="" onerror="this.remove()" loading="lazy">':'';
  return '<div class="tm"><div class="tn">'+img+'<span>'+esc(t.short||t.name)+'</span></div>'+(score?'<div class="ts" data-ts>'+esc(score)+'</div>':'')+'</div>'}
+// A short-format card often carries only the toss as its status line. Once runs
+// are on the board that says nothing about the state of play, so the card says
+// In progress, matching the match page hero. No backslash escapes: this code is
+// embedded in a JS string, where they would arrive as control characters.
+function cardStatusText(m){
+ const t=m.statusText||'';
+ if(m.sport!=='cricket'||m.status!=='live')return t;
+ const toss=/opt(?:ed)? to (?:bowl|bat|field)/i.test(t);
+ const detailed=/day [0-9]|session|innings break|stumps|drinks|rain|delay|revised|target/i.test(t);
+ const scored=(m.scores||[]).some(function(s){return /[0-9]+[/][0-9]+/.test(s.value||'')});
+ return (toss&&!detailed&&scored)?'In progress':t;
+}
 function matchCard(m,i){
  const st=m.status==='live'?'<span class="pill live">Live</span>':m.status==='finished'?'<span class="pill fin">FT</span>':'<span class="pill up">'+esc(localTime(m.start)||'Soon')+'</span>';
  const icon='';
- const stxt=(m.status==='live'&&m.statusText?'<span class="stxt">'+esc(m.statusText)+'</span>':'')+(m.status==='live'&&m.scoreDelayed?'<span class="stxt" title="Live update from the source is delayed">Score may be delayed</span>':'');
+ const stxt=(m.status==='live'&&m.statusText?'<span class="stxt">'+esc(cardStatusText(m))+'</span>':'')+(m.status==='live'&&m.scoreDelayed?'<span class="stxt" title="Live update from the source is delayed">Score may be delayed</span>':'');
  let body='';
  if(m.sport==='cricket'&&m.scores&&m.scores.length){
    body='<div class="tm"><div class="tn">'+esc(m.home.short)+' <span style="color:var(--dim);font-weight:400">vs</span> '+esc(m.away.short)+'</div></div>'+m.scores.map(s=>'<div class="inn"><span>'+esc(s.inning||'Score')+'</span><b data-ts>'+esc(s.value)+'</b></div>').join('');
