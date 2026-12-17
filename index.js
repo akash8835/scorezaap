@@ -5437,6 +5437,19 @@ async function szLiveBoard(env) {
     const apiAge = cSnap && cSnap.at ? Date.now() - Number(cSnap.at) : Infinity;
     if (!(cbz && cbz.length) || apiAge > 9 * 60e3) api = await fetchCricket(env).catch(() => null);
     const merged = dedupeCricket([...(cbz || []), ...(api || [])]);
+    // The Cricbuzz list groups an innings pair per team, so a merged row could
+    // read 1st, 3rd, 2nd, 4th. Order the innings by their number, keeping the
+    // provider order when a label carries none.
+    for (const m of merged) {
+      if (!Array.isArray(m.scores) || m.scores.length < 2) continue;
+      const numOf = (sc) => {
+        const mm = /(\d+)\s*$/.exec(String(sc && sc.inning || ""));
+        return mm ? Number(mm[1]) : null;
+      };
+      const allNumbered = m.scores.every((sc) => numOf(sc) != null);
+      if (!allNumbered) continue;
+      m.scores = m.scores.map((sc, i) => ({ sc, i })).sort((a, b) => numOf(a.sc) - numOf(b.sc) || a.i - b.i).map((x) => x.sc);
+    }
     const rank2 = { live: 0, upcoming: 1, finished: 2 };
     merged.sort((a, b) => (rank2[a.status] != null ? rank2[a.status] : 1) - (rank2[b.status] != null ? rank2[b.status] : 1) || (a.status === "finished" ? String(b.start || "").localeCompare(String(a.start || "")) : String(a.start || "").localeCompare(String(b.start || ""))));
     return merged.length ? merged.slice(0, 60) : null;
