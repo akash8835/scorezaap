@@ -5328,7 +5328,7 @@ async function szSportPage(sport, env) {
   const title = info[0] + " Live Scores, Fixtures & Results - ScoreZaap";
   const desc = "Follow " + info[0] + " live scores, fixtures, results and sports news on ScoreZaap. " + { cricket: "Read scorecards, overs and run rates.", football: "Follow goals, match status and football results.", nba: "Read NBA scores, periods and overtime.", mlb: "Follow MLB scores and baseball results.", nhl: "Follow NHL scores and hockey results.", tennis: "Read tennis scores, sets and tie-breaks.", f1: "Follow Formula 1 results and race timing." }[sport];
   const url = "https://scorezaap.tech/sports/" + sport;
-  const lists = matches.slice(0, 50).map((m) => {
+  const listRows = (ms) => ms.map((m) => {
     const names = m.title || (m.home?.name || "") + " vs " + (m.away?.name || "");
     const href = "/match/" + sport + "/" + encodeURIComponent(m.id);
     // A visitor needs the score and the kick-off time, not the provider's raw
@@ -5340,6 +5340,8 @@ async function szSportPage(sport, env) {
     const bits = [score, when ? (when + " IST") : "", label].filter(Boolean).join(" \u00B7 ");
     return '<li style="padding:14px 0;border-bottom:1px solid var(--line)"><a href="' + href + '">' + szBlogEsc(names) + '</a><br><span style="color:var(--dim)">' + szBlogEsc(bits) + "</span></li>";
   }).join("");
+  const lists = listRows(matches.filter((m) => m.status !== "finished").slice(0, 40));
+  const resultList = listRows(matches.filter((m) => m.status === "finished").slice(0, 20));
   const category = { cricket: "Cricket", football: "Football", tennis: "Tennis", nba: "Basketball", mlb: "Baseball", nhl: "Hockey", f1: "Formula 1" }[sport];
   const latest = SZ_NEWS_POSTS.filter((p) => p.category === category).slice(0, 3);
   const newsLinks = latest.length ? '<section class="related"><h2>Latest ' + info[0] + ' news</h2><div class="bloggrid">' + latest.map(szNewsCard).join("") + "</div></section>" : "";
