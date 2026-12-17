@@ -7238,7 +7238,20 @@ ${snapshot}${liveSc}` },
       } catch (e) {
       }
     }, "dbg");
-    const job = footballCron ? () => refresh("football", env, ctx) : slot % 2 === 0 ? () => refresh("all", env, ctx) : slot === 1 ? () => szAutoRun(env) : () => szEnrichRun(env);
+    const scoresJob = async () => {
+      const info = await refresh("all", env, ctx);
+      // Football used to refresh only on the twenty-minute cron, so a live match
+      // could be a full twenty minutes behind its provider. While any football
+      // match is live, pull it with the ten-minute score pass as well.
+      try {
+        const fb = env.SPORTS_KV ? await env.SPORTS_KV.get("football", "json") : null;
+        const live = Array.isArray(fb && fb.matches) && fb.matches.some((m) => m && m.status === "live");
+        if (live) await refresh("football", env, ctx);
+      } catch (e) {
+      }
+      return info;
+    };
+    const job = footballCron ? () => refresh("football", env, ctx) : slot % 2 === 0 ? scoresJob : slot === 1 ? () => szAutoRun(env) : () => szEnrichRun(env);
     ctx.waitUntil((async () => {
       try {
         await szPruneExpiredCache(env);
