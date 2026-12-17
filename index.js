@@ -2952,7 +2952,7 @@ function cardStatusText(m){
 }
 function matchCard(m,i){
  const _ph=/^(tbc|tba)$/i.test(String(m.home&&m.home.short||''))&&/^(tbc|tba)$/i.test(String(m.away&&m.away.short||''));
- const pair=_ph?'Teams TBC':esc(m.home.short)+' <span style="color:var(--dim);font-weight:400">vs</span> '+esc(m.away.short);
+ const pair=_ph?'Teams TBC':esc((m.home&&(m.home.short||m.home.name))||'TBC')+' <span style="color:var(--dim);font-weight:400">vs</span> '+esc((m.away&&(m.away.short||m.away.name))||'TBC');
  const st=m.status==='live'?'<span class="pill live">Live</span>':m.status==='finished'?'<span class="pill fin">FT</span>':'<span class="pill up">'+esc(localTime(m.start)||'Soon')+'</span>';
  const icon='';
  const stxt=(m.status==='live'&&m.statusText?'<span class="stxt">'+esc(cardStatusText(m))+'</span>':'')+(m.status==='live'&&m.scoreDelayed?'<span class="stxt" title="Live update from the source is delayed">Score may be delayed</span>':'');
@@ -2966,7 +2966,7 @@ function matchCard(m,i){
  } else {
    const val=m.scores&&m.scores[0]?m.scores[0].value:null;
    const hv=val?val.split(' - ')[0]:null,av=val?val.split(' - ')[1]:null;
-   body=teamRow(m.home,hv?hv.replace(/^[A-Z]+ /,''):null)+teamRow(m.away,av?av.replace(/ [A-Z]+$/,''):null);
+   body=_ph?'<div class="tm"><div class="tn">Teams TBC</div></div>':teamRow(m.home,hv?hv.replace(/^[A-Z]+ /,''):null)+teamRow(m.away,av?av.replace(/ [A-Z]+$/,''):null);
  }
  return '<div class="card '+m.sport+' '+m.status+(m.status==='finished'?' fin':'')+'" data-id="'+esc(m.id)+'" data-sport="'+m.sport+'" style="animation-delay:'+Math.min(i*45,400)+'ms"><div class="mt">'+icon+' '+st+stxt+(m.matchType?'<span style="margin-left:'+(stxt?'8px':'auto')+'">'+esc(m.matchType)+'</span>':'')+'</div>'+body+(m.venue&&m.sport!=='f1'?'<div class="venue">Venue: '+esc(m.venue)+'</div>':'')+'</div>';
 }
