@@ -288,7 +288,7 @@ const szWrappedEnvs = new WeakMap();
 // The latest notification is disposable too: simultaneous match transitions
 // otherwise write the same KV key repeatedly and hit its per-key rate limit.
 function szTransientKey(k) {
- return /^(?:cbz_budget_|cbz_rl$|cbz_map$|cbz_fb_at$|tap_v3_|chat_rl_|chat_day_|sc_c_|comm_c|md_c_|md_cb_|md_f_|wx2_|sq_|ovr_|ser_|rank_|player_|fd_|espn_sb_|espn_sum_|espn_gsum_)/.test(k) || k === "cricket_cbz" || k === "series_map" || k === "notify_latest";
+ return /^(?:cbz_budget_|cbz_rl$|cbz_map$|cbz_fb_at$|tap_v3_|chat_rl_|chat_day_|sc_d_|comm_c|md_c_|md_cb_|md_f_|wx2_|sq_|ovr_|ser_|rank_|player_|fd_|espn_sb_|espn_sum_|espn_gsum_)/.test(k) || k === "cricket_cbz" || k === "series_map" || k === "notify_latest";
 }
 function szSameValue(a,b) {
  if(a===b) return true;
@@ -1889,7 +1889,7 @@ async function refresh(kind, env, ctx) {
             return cOv > eOv || cOv === eOv && cRuns > eRuns;
           }, "better");
           const raw2 = String(lm.id).startsWith("cbz_") ? await cbzMiniJson(String(lm.id).slice(4), "scorecard").catch(() => null) : null;
-          const sc2 = String(lm.id).startsWith("cbz_") ? (raw2 ? cbzMiniScorecard(raw2) : null) : await kv.get("sc_c_" + lm.id, "json").catch(() => null);
+          const sc2 = String(lm.id).startsWith("cbz_") ? (raw2 ? cbzMiniScorecard(raw2) : null) : await kv.get("sc_d_" + lm.id, "json").catch(() => null);
           // A hand-verified final also outranks a provider scorecard frozen
           // mid-match: a manual entry exists only after two independent
           // sources confirmed the result, so a provider feed still claiming
@@ -2369,7 +2369,7 @@ async function cbzScorecard(env, cricketId, title, startIso, live) {
     const fresh = d2 ? cbzMiniScorecard(d2) : null;
     if (fresh && fresh.innings && fresh.innings.length) return { ...fresh, celebrationVerifiedAt: Date.now() };
   }
-  const ck = "sc_c_" + cricketId;
+  const ck = "sc_d_" + cricketId;
   const hit = env.SPORTS_KV ? await env.SPORTS_KV.get(ck, "json") : null;
   if (hit && !szCricketInningsBreak(hit.status)) return hit;
   if (String(cricketId).indexOf("cbz_") === 0) {
@@ -7072,7 +7072,7 @@ if (lm2 && lm2.status === "live") {
       let liveSc = "";
       const liveCric = (c2.matches || []).find((m) => m.status === "live");
       if (liveCric && env.SPORTS_KV) {
-        const sc = await env.SPORTS_KV.get("sc_c_" + liveCric.id, "json");
+        const sc = await env.SPORTS_KV.get("sc_d_" + liveCric.id, "json");
         if (sc && sc.innings) liveSc = "\nFull scorecard of live match " + liveCric.title + ":\n" + sc.innings.map((i) => `${i.team}: ${i.runs}/${i.wkts} (${i.overs} ov). Batting: ` + (i.batsmen || []).slice(0, 6).map((b) => `${b.name} ${b.r}(${b.b})`).join(", ") + ". Bowling: " + (i.bowlers || []).slice(0, 3).map((b) => `${b.name} ${b.w}/${b.r}`).join(", ")).join("\n");
       }
       const messages = [
