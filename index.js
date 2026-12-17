@@ -7141,14 +7141,18 @@ ${snapshot}${liveSc}` },
     const cron = event.cron, t0 = Date.now();
     const footballCron = cron === "1,21,41 * * * *";
     const slot = Math.round(new Date(event.scheduledTime).getUTCMinutes() / 5) % 4;
-    const name = footballCron ? "football" : slot === 0 ? "scores" : slot === 2 ? "news" : "enrich";
+    // Scores used to run in one slot of four, so the saved snapshot - what a
+    // crawler or a reader without JS sees, and what every card starts from -
+    // could be twenty minutes old while a live match moved on. Two slots put
+    // it at ten minutes; news and enrichment keep the other two.
+    const name = footballCron ? "football" : slot < 2 ? "scores" : slot === 2 ? "news" : "enrich";
     const dbg = /* @__PURE__ */ __name(async (stage, err, info) => {
       try {
         await env.DB.prepare("INSERT INTO sz_automation (id,value,updated_at) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value,updated_at=excluded.updated_at").bind("cron_debug_" + name, JSON.stringify({ cron, slot, stage, at: (/* @__PURE__ */ new Date()).toISOString(), ms: Date.now() - t0, err: err ? String(err.message || err).slice(0, 300) : null, ...info && typeof info === "object" ? { info } : {} }), (/* @__PURE__ */ new Date()).toISOString()).run();
       } catch (e) {
       }
     }, "dbg");
-    const job = footballCron ? () => refresh("football", env, ctx) : slot === 0 ? () => refresh("all", env, ctx) : slot === 2 ? () => szAutoRun(env) : () => szEnrichRun(env);
+    const job = footballCron ? () => refresh("football", env, ctx) : slot < 2 ? () => refresh("all", env, ctx) : slot === 2 ? () => szAutoRun(env) : () => szEnrichRun(env);
     ctx.waitUntil((async () => {
       try {
         await szPruneExpiredCache(env);
