@@ -5345,6 +5345,17 @@ function szMatchArchiveHtml(posts, page, total, pageSize) {
 __name(szMatchArchiveHtml, 'szMatchArchiveHtml');
 
 var SZ_SPORTS = { cricket: ["Cricket", "cricket"], football: ["Football", "football"], nba: ["NBA basketball", "espn_nba"], mlb: ["MLB baseball", "espn_mlb"], nhl: ["NHL hockey", "espn_nhl"], tennis: ["Tennis", "espn_tennis"], f1: ["Formula 1", "espn_f1"] };
+function szSportRowLabel(sport, raw) {
+  const t = String(raw || "");
+  if (/^(TIMED|SCHEDULED)$/i.test(t)) return "Scheduled";
+  if (sport !== "tennis") return t;
+  return t.split(" \xB7 ").map((part) => {
+    const set = /^([1-5])(st|nd|rd|th)$/i.exec(part.trim());
+    if (set) return "Set " + set[1];
+    if (/^final$/i.test(part.trim())) return "Finished";
+    return part;
+  }).join(" \xB7 ");
+}
 async function szSportPage(sport, env) {
   const info = SZ_SPORTS[sport];
   if (!info) return null;
@@ -5360,7 +5371,7 @@ async function szSportPage(sport, env) {
     // status code: this page used to print "TIMED" with nothing else.
     const score = Array.isArray(m.scores) && m.scores.length ? m.scores.map((s) => ((s.inning ? s.inning + " " : "") + (s.value || "")).trim()).filter(Boolean).join(", ") : "";
     const raw = String(m.statusText || m.status || "");
-    const label = /^(TIMED|SCHEDULED)$/i.test(raw) ? "Scheduled" : raw;
+    const label = szSportRowLabel(sport, raw);
     const when = m.status === "upcoming" && m.start ? szMatchDateTime(m.start) : "";
     const bits = [score, when ? (when + " IST") : "", label].filter(Boolean).join(" \u00B7 ");
     return '<li style="padding:14px 0;border-bottom:1px solid var(--line)"><a href="' + href + '">' + szBlogEsc(names) + '</a><br><span style="color:var(--dim)">' + szBlogEsc(bits) + "</span></li>";
