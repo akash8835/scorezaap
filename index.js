@@ -3871,6 +3871,21 @@ function fowBlock(inn){
  if(inn.fow&&inn.fow.length)h+='<div class="fowhead">Fall of wickets</div><div class="fowrow">'+inn.fow.map(f=>'<span class="fowchip"><b>'+esc(String(f.runs))+'</b> \xB7 '+esc(f.name)+' <span style="color:var(--dim)">('+esc(String(f.over))+' ov)</span></span>').join('')+'</div>';
  return h;
 }
+// A side that bats twice showed two identical chips ("Auckland", "Auckland")
+// with no way to tell the innings apart, which on a four-innings scorecard is
+// the only thing the tab is there to say. Number the repeats so they read
+// "Auckland 1st" and "Auckland 2nd"; a side batting once keeps its plain name.
+// No backslash escapes: this code is embedded in the page inside a JS string.
+function innChipLabel(innings,x){
+ const list=innings||[];
+ const team=String((list[x]||{}).team||'');
+ const same=list.filter(i=>String((i||{}).team||'')===team).length;
+ if(same<2)return team;
+ let n=0;
+ for(let k=0;k<=x;k++)if(String((list[k]||{}).team||'')===team)n++;
+ const suffix=n===1?'st':(n===2?'nd':(n===3?'rd':'th'));
+ return team+' '+n+suffix;
+}
 function cricScorecard(d){
  if(!SCARD||!SCARD.innings||!SCARD.innings.length){
   const note=SCARD?'<div class="note">Scorecard will appear once play begins.</div>':(d.ended?'<div class="note">Full scorecard for this match is not available from the score provider. Final innings totals are shown above.</div>':'<div class="note">Full scorecard for this match is not available yet. Innings totals above are live.</div>');
@@ -3879,7 +3894,7 @@ function cricScorecard(d){
  }
  if(CINN>=SCARD.innings.length)CINN=0;
  const inn=SCARD.innings[CINN];
- const chips='<div class="chips">'+SCARD.innings.map((i,x)=>'<button class="chip '+(CINN===x?'on':'')+'" data-inn="'+x+'">'+esc(i.team)+'</button>').join('')+'</div>';
+ const chips='<div class="chips">'+SCARD.innings.map((i,x)=>'<button class="chip '+(CINN===x?'on':'')+'" data-inn="'+x+'">'+esc(innChipLabel(SCARD.innings,x))+'</button>').join('')+'</div>';
  return '<div class="pane fadeup">'+chips+
  '<div class="inncard"><div class="innhead"><span class="innteam"><a href="/team/cricket/'+encodeURIComponent(inn.team)+'">'+esc(inn.team)+'</a></span><span class="innscore">'+inn.runs+'/'+inn.wkts+'<small>'+esc(inn.overs==null?'':String(inn.overs))+(inn.overs==null||inn.overs===''?'':' ov')+'</small></span></div>'+
  batTable(inn)+bowlTable(inn)+fowBlock(inn)+'</div></div>';
