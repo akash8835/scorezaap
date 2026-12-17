@@ -3080,7 +3080,8 @@ function szPaintAge(){
  if(!el){el=document.createElement('p');el.id='szAge';el.style.cssText='font-size:11px;color:var(--dim);margin:6px 0 0';host.appendChild(el)}
  if(!DATA.age||!DATA.fetchedAt){el.textContent='';return}
  const stale=DATA.stale||{};
- const keys=['cricket','football','nba','mlb','nhl','tennis','f1'];
+ const all=['cricket','football','nba','mlb','nhl','tennis','f1'];
+ const keys=(TAB&&TAB!=='all'&&all.indexOf(TAB)>=0)?[TAB]:all;
  let worst=0,anyStale=false;
  for(const k of keys){
   const a=DATA.age[k];
@@ -6243,9 +6244,19 @@ var index_default = {
         const v = await szAutoGet(env, "cron_debug_" + k);
         if (v) dbgs[k] = v;
       }
+      const boardAges = {};
+      try {
+        for (const bk of ["cricket", "football", "espn_nba", "espn_mlb", "espn_nhl", "espn_tennis", "espn_f1"]) {
+          const part = env.SPORTS_KV ? await env.SPORTS_KV.get("live_part_" + bk, "json") : null;
+          boardAges[bk] = part && part.at ? Math.round((Date.now() - Number(part.at)) / 1000) : null;
+        }
+      } catch (e) {
+      }
+      const boardStale = Object.keys(boardAges).filter((bk) => boardAges[bk] != null && boardAges[bk] > 300);
+      if (boardStale.length) console.warn("live board stale: " + boardStale.map((bk) => bk + " " + boardAges[bk] + "s").join(", "));
       const fbd = dbgs.football, fbAge = fbd && fbd.at ? Date.now() - Date.parse(fbd.at) : Infinity;
       const fbBad = !fbd || fbd.stage === "error" || !!(fbd.info && fbd.info.failed) || fbAge > 65 * 6e4;
-      return json({ version: SZ_AUTO_VERSION, ...h, cron_debug: dbgs, football_ok: !fbBad, state: age > 45 * 6e4 ? "stalled" : h?.errors?.length || fbBad ? "degraded" : "ok", ...age > 45 * 6e4 ? { note: "News job has not completed for 45+ minutes; check for Cloudflare CPU-limit kills" } : {} }, age > 45 * 6e4 ? 503 : 200, { "Cache-Control": "no-store" });
+      return json({ version: SZ_AUTO_VERSION, ...h, cron_debug: dbgs, board_ages: boardAges, board_stale: boardStale, football_ok: !fbBad, state: age > 45 * 6e4 ? "stalled" : h?.errors?.length || fbBad ? "degraded" : "ok", ...age > 45 * 6e4 ? { note: "News job has not completed for 45+ minutes; check for Cloudflare CPU-limit kills" } : {} }, age > 45 * 6e4 ? 503 : 200, { "Cache-Control": "no-store" });
     }
     if (path === "/blog/scoreboard-notebook") {
       const page2 = await szNotebookPage(await szAutoGet(env, "notebook"), env);
