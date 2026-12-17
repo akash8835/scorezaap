@@ -2929,7 +2929,7 @@ footer b{color:var(--txt)}
 let DATA={cricket:[],football:[],espn:{}},NEWS=[],TAB='all',HIST=[],PREVSC={};
 try{const _qt=new URLSearchParams(location.search).get('tab');if(_qt&&['all','cricket','football','nba','mlb','nhl','tennis','f1','news'].includes(_qt)){TAB=_qt;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.tab===_qt))}}catch(e){}
 let SERIES=[];
-if(window.__BOOT){DATA.cricket=szCleanMatches(__BOOT.cricket||[]);DATA.football=szCleanMatches(__BOOT.football||[]);DATA.espn={};for(const k in (__BOOT.espn||{}))DATA.espn[k]=szCleanMatches(__BOOT.espn[k]);NEWS=(__BOOT.news&&__BOOT.news.items)||[]}
+if(window.__BOOT){DATA.cricket=szCleanMatches(__BOOT.cricket||[]);DATA.football=szCleanMatches(__BOOT.football||[]);DATA.espn={};for(const k in (__BOOT.espn||{}))DATA.espn[k]=szCleanMatches(__BOOT.espn[k]);DATA.age=__BOOT.age||null;DATA.stale=__BOOT.stale||null;DATA.fetchedAt=Date.now();NEWS=(__BOOT.news&&__BOOT.news.items)||[]}
 if(window.__BOOT)SERIES=__BOOT.series||[];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -3067,11 +3067,36 @@ async function loadScores(){
  try{
   const r=await fetch('/api/scores',{cache:'no-store'});const j=await r.json();
   DATA.cricket=szCleanMatches(j.cricket||[]);DATA.football=szCleanMatches(j.football||[]);DATA.espn={};for(const k in (j.espn||{}))DATA.espn[k]=szCleanMatches(j.espn[k]);
+  DATA.age=j.age||null;DATA.stale=j.stale||null;DATA.fetchedAt=Date.now();
   if(window.szCelebrate)szCelebrate.home(allMatches().filter(m=>TAB==='all'||TAB===m.sport));
-  renderStrip();renderScores();
+  renderStrip();renderScores();szPaintAge();
  }catch(e){
   if(!allMatches().length)$('#scores').innerHTML='<div class="empty"><div class="big">\u{1F4E1}</div>Could not reach the scores server.<br><button class="retry" onclick="loadScores()">Retry</button></div>';
  }finally{SCORE_LOADING=false}
+}
+function szPaintAge(){
+ const host=document.querySelector('.score-intro');if(!host)return;
+ let el=document.getElementById('szAge');
+ if(!el){el=document.createElement('p');el.id='szAge';el.style.cssText='font-size:11px;color:var(--dim);margin:6px 0 0';host.appendChild(el)}
+ if(!DATA.age||!DATA.fetchedAt){el.textContent='';return}
+ const stale=DATA.stale||{};
+ const keys=['cricket','football','nba','mlb','nhl','tennis','f1'];
+ let worst=0,anyStale=false;
+ for(const k of keys){
+  const a=DATA.age[k];
+  if(a==null)continue;
+  const since=Math.round((Date.now()-DATA.fetchedAt)/1000);
+  const live=Math.max(0,a+since);
+  if(live>worst)worst=live;
+  if(stale[k])anyStale=true;
+ }
+ const words=worst<90?worst+'s ago':(worst<5400?Math.round(worst/60)+' min ago':Math.round(worst/3600)+'h ago');
+ el.textContent=(anyStale?'Saved data, ':'Live board, ')+'updated '+words;
+ el.style.color=anyStale?'var(--amber)':'var(--dim)';
+}
+function szStartLiveRefresh(){
+ // tick() already reloads the board; this only keeps the age label honest
+ setInterval(()=>{if(!document.hidden)szPaintAge()},15000);
 }
 async function loadNews(){try{const r=await fetch('/api/news');const j=await r.json();NEWS=j.items||[];if(TAB==='news')renderNews()}catch(e){}}
 document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));t.classList.add('on');TAB=t.dataset.tab;renderScores()});
@@ -3171,6 +3196,7 @@ if(SR){
 // boot: paint instantly from embedded snapshot, then keep refreshing in place
 if(allMatches().length){renderStrip();renderScores()}else{$('#scores').innerHTML=skeletons(5)}
 if(NEWS.length&&TAB==='news')renderNews();
+szPaintAge();szStartLiveRefresh();
 loadScores();loadNews();
 (function(){var act=Date.now();["pointerdown","touchstart","keydown","scroll","mousemove"].forEach(function(ev){window.addEventListener(ev,function(){act=Date.now()},{passive:true})});window.szLastAct=function(){return act};
 function nextDelay(){var live=false;try{live=allMatches().some(function(m){return m.status==='live'})}catch(e){}if(!live)return 10000;return Date.now()-act>6e5?20000:2000}
@@ -7358,7 +7384,7 @@ ${snapshot}${liveSc}` },
       if (tail && tail.length > 6 && !seenSer[tail]) seenSer[tail] = { id: "byname/" + encodeURIComponent(tail), name: tail };
     }
     const seriesItems = Object.values(seenSer).slice(0, 6);
-    const boot = JSON.stringify({ cricket: c.matches, football: f.matches, espn: { nba: nba.matches, mlb: mlb.matches, nhl: nhl.matches, tennis: tennis.matches, f1: f1.matches }, news: { items: szNewsSorted().map((p) => ({ title: p.title, desc: p.description, link: "https://scorezaap.tech/news/" + p.slug, source: "ScoreZaap", published: p.published })) }, series: seriesItems }).replace(/</g, "<");
+    const boot = JSON.stringify({ cricket: c.matches, football: f.matches, espn: { nba: nba.matches, mlb: mlb.matches, nhl: nhl.matches, tennis: tennis.matches, f1: f1.matches }, age: szHomeBoard.age, stale: szHomeBoard.stale, news: { items: szNewsSorted().map((p) => ({ title: p.title, desc: p.description, link: "https://scorezaap.tech/news/" + p.slug, source: "ScoreZaap", published: p.published })) }, series: seriesItems }).replace(/</g, "<");
     let page = PAGE.replace("/*__BOOT__*/", "window.__BOOT=" + boot + ";");
     page = page.replace('<div class="tabs" id="tabs">', '<section class="score-intro" aria-label="Scoreboard"><div><span class="kicker">ScoreZaap / Match centre</span><h2>The scoreboard.</h2></div><p>Live scores. Every sport.</p></section><div class="tabs" id="tabs">');
     try {
