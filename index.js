@@ -806,12 +806,24 @@ __name2(cbzExtractMatches, "cbzExtractMatches");
 // Yodhas won by 9 wkts" carried a LIVE badge and a live score). A conclusive
 // result line settles the match; an in-progress line (break, stumps, needs N)
 // still reads as live.
-function szCricketMatchState(state, statusText) {
+function szCricketMatchState(state, statusText, start) {
   const st = String(state || "").toLowerCase();
+  const txt = String(statusText || "");
   if (st.includes("complete")) return "finished";
-  if (szMatchStatusConclusive("cricket", statusText)) return "finished";
-  const live = st.includes("progress") || st.includes("break") || st.includes("stumps") || st.includes("drinks") || st.includes("rain") || st.includes("delay") || st.includes("toss");
-  return live ? "live" : "upcoming";
+  if (szMatchStatusConclusive("cricket", txt)) return "finished";
+  // The provider's own pre-match wording is authoritative: a delayed or
+  // postponed fixture stays scheduled however long ago it was meant to start.
+  if (/preview|schedul|upcoming|not started|yet to begin|starts? at|postpon|cancel/i.test(st + " " + txt)) return "upcoming";
+  // Live wording keeps growing ("Tea", "Lunch", "Interval", "Intraday" were
+  // not in the first list), so match the family rather than a closed set.
+  const live = /progress|break|stumps|drinks|rain|delay|toss|lunch|tea|interval|intraday|innings|live|started|underway/i.test(st);
+  if (live) return "live";
+  // An unrecognised state used to fall through to "upcoming", which left a
+  // fixture scheduled for as long as the provider kept using that word. With
+  // no pre-match wording and no result, the clock is the remaining evidence.
+  const t0 = Date.parse(String(start || ""));
+  if (Number.isFinite(t0) && Date.now() >= t0) return "live";
+  return "upcoming";
 }
 __name(szCricketMatchState, "szCricketMatchState");
 async function cbzFreeList() {
@@ -907,7 +919,7 @@ async function fetchCricketCbz(env) {
             title: (t1.teamName || "") + " vs " + (t2.teamName || "") + (mi.matchDesc ? ", " + mi.matchDesc : "") + (seriesName ? ", " + seriesName : ""),
             home: { name: t1.teamName || "", short: (t1.teamSName || "").slice(0, 8), logo: t1.imageId ? CBZ_IMG + t1.imageId + "/i.jpg" : null },
             away: { name: t2.teamName || "", short: (t2.teamSName || "").slice(0, 8), logo: t2.imageId ? CBZ_IMG + t2.imageId + "/i.jpg" : null },
-            status: szCricketMatchState(mi.state, mi.status),
+            status: szCricketMatchState(mi.state, mi.status, mi.startDate ? new Date(+mi.startDate).toISOString() : null),
             statusText: mi.status || null,
             scores,
             venue: vi.ground ? vi.ground + (vi.city ? ", " + vi.city : "") : null,
@@ -921,6 +933,13 @@ async function fetchCricketCbz(env) {
   }, "eat");
   eat(live, true);
   eat(up, false);
+  // A feed that still calls a fixture scheduled while its own score block
+  // already carries runs is contradicting itself: the match is under way.
+  for (const m of out) {
+    const sc = Array.isArray(m.scores) ? m.scores : [];
+    const t0 = Date.parse(String(m.start || ""));
+    if (m.status === "upcoming" && sc.length && Number.isFinite(t0) && Date.now() >= t0) m.status = "live";
+  }
   const rank = /* @__PURE__ */ __name2222222((m) => m.status === "live" ? 0 : m.status === "upcoming" ? 1 : 2, "rank");
   // Keep the newest results in the bounded feed, not the oldest. The
   // result publisher sees this same snapshot, so old-first starves finals.
@@ -4670,7 +4689,14 @@ function matchSSR(sport, j) {
   let h = '<div class="ssr">';
   h += "<h1>" + ssrEsc(d.title) + "</h1>";
   const meta = [];
-  if (d.status) meta.push(d.status);
+  // The page rewrites a bare toss line into the state of play once runs are on
+  // the board, but the server-rendered copy - what a crawler or a reader
+  // without JS sees - kept printing the provider's toss text, which reads like
+  // a match that has not begun. Same rule in both places. No backslash
+  // escapes beyond the patterns below: this code is embedded in a JS string.
+  let statusText = d.status;
+  if (sport === "cricket" && d.started && !d.ended && (Array.isArray(d.innings) ? d.innings : []).some((i) => Number(i && i.r) > 0 || Number(i && i.w) > 0) && /opt(?:ed)? to (?:bowl|bat|field)/i.test(String(d.status || "")) && !/day [0-9]|session|innings break|stumps|drinks|rain|delay|revised|target/i.test(String(d.status || ""))) statusText = "In progress";
+  if (statusText) meta.push(statusText);
   if (d.matchType) meta.push(d.matchType);
   if (d.competition) meta.push(d.competition);
   if (d.venue) meta.push(d.venue);
@@ -4694,7 +4720,13 @@ function matchSSR(sport, j) {
   if (Array.isArray(d.scores) && d.scores.length) {
     h += "<ul>" + d.scores.map((s) => "<li>" + ssrEsc(s.inning || s.label || "") + " " + ssrEsc(s.value || "") + "</li>").join("") + "</ul>";
   }
-  if (d.started === false && !d.ended) h += "<p>This match has not started yet. Check back for live scores, ball-by-ball commentary and the full scorecard.</p>";
+  // Only claim a match has not started while its start time is still ahead.
+  // A provider that keeps a fixture in a pre-match state past its start (the
+  // BBL pages did) made this line say "not started" for a match in progress,
+  // and the sentence is worse than saying nothing.
+  const startMs = d.date ? Date.parse(d.date) : NaN;
+  const beforeStart = Number.isFinite(startMs) && startMs > Date.now();
+  if (d.started === false && !d.ended && beforeStart) h += "<p>This match has not started yet. Check back for live scores, ball-by-ball commentary and the full scorecard.</p>";
   if (j.scorecard && Array.isArray(j.scorecard.innings)) {
     for (const inn of j.scorecard.innings) {
       h += "<h2>" + ssrEsc(inn.team) + " - " + ssrEsc(inn.runs) + "/" + ssrEsc(inn.wkts) + " (" + ssrEsc(inn.overs) + " overs)</h2>";
