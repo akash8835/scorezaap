@@ -6244,15 +6244,16 @@ var index_default = {
         const v = await szAutoGet(env, "cron_debug_" + k);
         if (v) dbgs[k] = v;
       }
-      const boardAges = {};
+      // Read the board the same way a page does, so this reports what a reader
+      // would actually get rather than what one edge cache happens to hold.
+      let boardAges = {};
+      let boardStale = [];
       try {
-        for (const bk of ["cricket", "football", "espn_nba", "espn_mlb", "espn_nhl", "espn_tennis", "espn_f1"]) {
-          const part = env.SPORTS_KV ? await env.SPORTS_KV.get("live_part_" + bk, "json") : null;
-          boardAges[bk] = part && part.at ? Math.round((Date.now() - Number(part.at)) / 1000) : null;
-        }
+        const liveBoard = await szLiveBoard(env);
+        boardAges = liveBoard.age;
+        boardStale = Object.keys(liveBoard.stale).filter((bk) => liveBoard.stale[bk] || (liveBoard.age[bk] != null && liveBoard.age[bk] > 300));
       } catch (e) {
       }
-      const boardStale = Object.keys(boardAges).filter((bk) => boardAges[bk] != null && boardAges[bk] > 300);
       if (boardStale.length) console.warn("live board stale: " + boardStale.map((bk) => bk + " " + boardAges[bk] + "s").join(", "));
       const fbd = dbgs.football, fbAge = fbd && fbd.at ? Date.now() - Date.parse(fbd.at) : Infinity;
       const fbBad = !fbd || fbd.stage === "error" || !!(fbd.info && fbd.info.failed) || fbAge > 65 * 6e4;
