@@ -1525,7 +1525,7 @@ function espnEventToMatch(sport, leagueLabel, icon, e, extraLeague) {
   return {
     id: `${leagueLabel}:${e.id}`,
     sport,
-    title: e.name || `${t(away).displayName || "?"} at ${t(home).displayName || "?"}`,
+    title: String(e.name || `${t(away).displayName || "?"} at ${t(home).displayName || "?"}`).replace(/\b([A-Za-z][A-Za-z.']*)\s+\1\b/g, "$1"),
     home: { name: t(home).displayName, short: t(home).abbreviation, logo: t(home).logo },
     away: { name: t(away).displayName, short: t(away).abbreviation, logo: t(away).logo },
     status,
@@ -1658,7 +1658,8 @@ async function fetchEspnSport(spec, onTennisSource) {
   if (!r.ok) throw new Error("espn " + spec.path + " " + r.status);
   const d = await r.json();
   if (spec.kind === "f1") return espnF1ToMatches(spec.path, d);
-  return (d.events || []).map((e) => espnEventToMatch(spec.key, spec.path, spec.icon, e, d.leagues?.[0]?.name));
+  const horizon = Date.now() + 7 * 864e5;
+  return (d.events || []).map((e) => espnEventToMatch(spec.key, spec.path, spec.icon, e, d.leagues?.[0]?.name)).filter((m) => !(m.status === "upcoming" && m.start && Date.parse(m.start) > horizon));
 }
 __name(fetchEspnSport, "fetchEspnSport");
 __name2(fetchEspnSport, "fetchEspnSport");
@@ -2391,7 +2392,7 @@ async function cbzScorecard(env, cricketId, title, startIso, live) {
     wkts: i.wickets,
     overs: i.overs,
     rr: i.runrate,
-    batsmen: (i.batsman || []).map((b) => ({ id: b.id, name: b.nickname || b.name, out: b.outdec || "not out", r: b.runs, b: b.balls, f: b.fours, s: b.sixes, sr: b.strkrate, c: !!b.iscaptain, k: !!b.iskeeper })),
+    batsmen: (i.batsman || []).map((b) => ({ id: b.id, name: b.nickname || b.name, out: b.outdec || (Number(b.runs) > 0 || Number(b.balls) > 0 ? "not out" : "did not bat"), r: b.runs, b: b.balls, f: b.fours, s: b.sixes, sr: b.strkrate, c: !!b.iscaptain, k: !!b.iskeeper })),
     bowlers: (i.bowler || []).map((b) => ({ id: b.id, name: b.nickname || b.name, o: b.overs, m: b.maidens, r: b.runs, w: b.wickets, e: b.economy })),
     fow: ((i.fow || {}).fow || []).map((f) => ({ name: f.batsmanname, runs: f.runs, over: f.overnbr })),
     extras: i.extras ? { total: i.extras.total, b: i.extras.byes, lb: i.extras.legbyes, w: i.extras.wides, nb: i.extras.noballs } : null
@@ -2684,7 +2685,7 @@ h1 span{color:var(--lime)}
 .livedot i{width:8px;height:8px;border-radius:50%;background:#3b4a5e}
 .livedot.on i{background:var(--red);animation:pulse 1.4s infinite}
 @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.4;transform:scale(.75)}}
-#liveStrip{display:flex;gap:8px;overflow-x:auto;padding:2px;scrollbar-width:none;flex:1;min-width:0}
+#liveStrip{display:flex;gap:8px;overflow-x:auto;padding:2px;scrollbar-width:none;flex:1;min-width:0;-webkit-mask-image:linear-gradient(90deg,#000 93%,transparent);mask-image:linear-gradient(90deg,#000 93%,transparent)}
 #liveStrip::-webkit-scrollbar{display:none}
 .schip{flex:0 0 auto;display:flex;align-items:center;gap:8px;background:linear-gradient(135deg,var(--card),var(--card2));border:1px solid var(--line);border-radius:14px;padding:9px 14px;font-size:12.5px;font-weight:600;cursor:pointer;transition:transform .15s ease,border-color .2s}
 .schip:active{transform:scale(.96);border-color:var(--lime)}
@@ -2880,9 +2881,9 @@ footer b{color:var(--txt)}
  function dismiss(){if(done)return;done=true;s.classList.add('out');setTimeout(function(){s.remove()},580)}
  s.addEventListener('click',dismiss);
  var st=document.getElementById('spStatus');
- setTimeout(function(){if(!done&&st)st.textContent='Warming up Zaap'},3700);
- setTimeout(function(){if(!done&&st)st.textContent='Ready'},4300);
- setTimeout(dismiss,2600);
+ setTimeout(function(){if(!done&&st)st.textContent='Warming up Zaap'},500);
+ setTimeout(function(){if(!done&&st)st.textContent='Ready'},800);
+ setTimeout(dismiss,900);
  if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)setTimeout(dismiss,300);
 })();
 <\/script>
@@ -2950,14 +2951,16 @@ function cardStatusText(m){
  return (toss&&!detailed&&scored)?'In progress':t;
 }
 function matchCard(m,i){
+ const _ph=/^(tbc|tba)$/i.test(String(m.home&&m.home.short||''))&&/^(tbc|tba)$/i.test(String(m.away&&m.away.short||''));
+ const pair=_ph?'Teams TBC':pair;
  const st=m.status==='live'?'<span class="pill live">Live</span>':m.status==='finished'?'<span class="pill fin">FT</span>':'<span class="pill up">'+esc(localTime(m.start)||'Soon')+'</span>';
  const icon='';
  const stxt=(m.status==='live'&&m.statusText?'<span class="stxt">'+esc(cardStatusText(m))+'</span>':'')+(m.status==='live'&&m.scoreDelayed?'<span class="stxt" title="Live update from the source is delayed">Score may be delayed</span>':'');
  let body='';
  if(m.sport==='cricket'&&m.scores&&m.scores.length){
-   body='<div class="tm"><div class="tn">'+esc(m.home.short)+' <span style="color:var(--dim);font-weight:400">vs</span> '+esc(m.away.short)+'</div></div>'+m.scores.map(s=>'<div class="inn"><span>'+esc(s.inning||'Score')+'</span><b data-ts>'+esc(s.value)+'</b></div>').join('');
+   body='<div class="tm"><div class="tn">'+pair+'</div></div>'+m.scores.map(s=>'<div class="inn"><span>'+esc(s.inning||'Score')+'</span><b data-ts>'+esc(s.value)+'</b></div>').join('');
  } else if(m.sport==='tennis'&&m.scores&&m.scores.length){
-   body='<div class="tm"><div class="tn">'+esc(m.home.short)+' <span style="color:var(--dim);font-weight:400">vs</span> '+esc(m.away.short)+'</div></div><div class="inn"><span>Sets</span><b data-ts>'+esc(m.scores[0].value)+'</b></div>';
+   body='<div class="tm"><div class="tn">'+pair+'</div></div><div class="inn"><span>Sets</span><b data-ts>'+esc(m.scores[0].value)+'</b></div>';
  } else if(m.sport==='f1'){
    body='<div class="tm"><div class="tn">'+esc(m.home.name||'Grand Prix')+'</div></div>'+(m.venue?'<div class="inn"><span>'+esc(m.venue)+'</span></div>':'');
  } else {
@@ -4237,7 +4240,7 @@ function cbzMiniScorecard(d) {
     const wd = (inn.bowlTeamDetails || {}).bowlersData || {};
     const fowD = inn.wicketsData || {};
     const ex = inn.extrasData || null;
-    const batsmen = Object.keys(bd).sort((a, b) => numk(a) - numk(b)).map((k) => bd[k]).map((b) => ({ id: b.batId, name: b.batShortName || b.batName, out: b.outDesc || "not out", r: b.runs, b: b.balls, f: b.fours, s: b.sixes, sr: b.strikeRate, c: !!b.isCaptain, k: !!b.isKeeper }));
+    const batsmen = Object.keys(bd).sort((a, b) => numk(a) - numk(b)).map((k) => bd[k]).map((b) => ({ id: b.batId, name: b.batShortName || b.batName, out: b.outDesc || (Number(b.runs) > 0 || Number(b.balls) > 0 ? "not out" : "did not bat"), r: b.runs, b: b.balls, f: b.fours, s: b.sixes, sr: b.strikeRate, c: !!b.isCaptain, k: !!b.isKeeper }));
     const bowlers = Object.keys(wd).sort((a, b) => numk(a) - numk(b)).map((k) => wd[k]).map((b) => ({ id: b.bowlerId, name: b.bowlShortName || b.bowlName, o: b.overs, m: b.maidens, r: b.runs, w: b.wickets, e: b.economy }));
     const fow = Object.keys(fowD).sort((a, b) => (fowD[a].wktNbr || 0) - (fowD[b].wktNbr || 0)).map((k) => fowD[k]).map((f) => ({ name: f.batName, runs: f.wktRuns, over: f.wktOver }));
     return { team: (inn.batTeamDetails || {}).batTeamName, runs: sd.runs, wkts: sd.wickets, overs: sd.overs, rr: sd.runRate, batsmen, bowlers, fow, extras: ex ? { total: ex.total, b: ex.byes, lb: ex.legByes, w: ex.wides, nb: ex.noBalls } : null };
@@ -5365,7 +5368,7 @@ async function szSportPage(sport, env) {
   const desc = "Follow " + info[0] + " live scores, fixtures, results and sports news on ScoreZaap. " + { cricket: "Read scorecards, overs and run rates.", football: "Follow goals, match status and football results.", nba: "Read NBA scores, periods and overtime.", mlb: "Follow MLB scores and baseball results.", nhl: "Follow NHL scores and hockey results.", tennis: "Read tennis scores, sets and tie-breaks.", f1: "Follow Formula 1 results and race timing." }[sport];
   const url = "https://scorezaap.tech/sports/" + sport;
   const listRows = (ms) => ms.map((m) => {
-    const names = m.title || (m.home?.name || "") + " vs " + (m.away?.name || "");
+    const names = String(m.title || (m.home?.name || "") + " vs " + (m.away?.name || "")).replace(/^TBC vs TBC/i, "Teams TBC");
     const href = "/match/" + sport + "/" + encodeURIComponent(m.id);
     // A visitor needs the score and the kick-off time, not the provider's raw
     // status code: this page used to print "TIMED" with nothing else.
