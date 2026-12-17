@@ -5525,7 +5525,13 @@ async function szAuditSchedule(env, path) {
 }
 __name(szAuditSchedule, "szAuditSchedule");
 async function szAuditRankPage(env) {
-  const d = szAuditRank(await szAuditRead(env, "rank_odi_batsmen", null));
+  let d = szAuditRank(await szAuditRead(env, "rank_odi_batsmen", null));
+  if (!d || !Array.isArray(d.rows) || !d.rows.length) {
+    // A cold cache used to leave crawlers with "Snapshot unavailable" while the
+    // browser filled the table in from /api/rankings. Read the same source here.
+    const rows = await cbzRankingsHtml("odi", "batsmen");
+    if (Array.isArray(rows) && rows.length) d = { format: "odi", type: "batsmen", updated: (/* @__PURE__ */ new Date()).toISOString().slice(0, 10), rows };
+  }
   const note = '<p>Rankings are dated feed snapshots, not live points recalculated after every ball. Batting, bowling and all-rounder lists measure different performances. Use the format and category controls to compare like with like.</p><p><a href="/news/kohli-second-icc-odi-ranking-september-30">September 30 ranking report</a> \xB7 <a href="/sports/cricket">Cricket coverage</a></p>';
   const rows = d?.rows?.length ? d.rows.slice(0, 100).map((r) => '<div class="row"><div class="rk">' + szAuditEsc(r.rank) + '</div><div class="nm">' + szAuditEsc(r.name) + "<small>" + szAuditEsc(r.country) + '</small></div><div class="rt">' + szAuditEsc(r.rating) + "</div></div>").join("") : "<p>No saved rankings are available. Please try again later.</p>";
   return RANKINGS_PAGE.replace('<div class="upd" id="upd">Loading...</div>', '<div class="upd" id="upd">' + (d ? "Feed snapshot " + szAuditEsc(d.updated || "date unavailable") : "Snapshot unavailable") + "</div>" + note + (d?.sourceNote ? "<p>" + szAuditEsc(d.sourceNote) + ' <a href="' + d.sourceUrl + '">ICC source</a></p>' : "")).replace('<div id="rows"><div class="skel"></div><div class="skel"></div><div class="skel"></div></div>', '<div id="rows">' + rows + "</div>");
