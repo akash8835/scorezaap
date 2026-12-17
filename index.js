@@ -2929,7 +2929,7 @@ footer b{color:var(--txt)}
 let DATA={cricket:[],football:[],espn:{}},NEWS=[],TAB='all',HIST=[],PREVSC={};
 try{const _qt=new URLSearchParams(location.search).get('tab');if(_qt&&['all','cricket','football','nba','mlb','nhl','tennis','f1','news'].includes(_qt)){TAB=_qt;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.tab===_qt))}}catch(e){}
 let SERIES=[];
-if(window.__BOOT){DATA.cricket=__BOOT.cricket||[];DATA.football=__BOOT.football||[];DATA.espn=__BOOT.espn||{};NEWS=(__BOOT.news&&__BOOT.news.items)||[]}
+if(window.__BOOT){DATA.cricket=szCleanMatches(__BOOT.cricket||[]);DATA.football=szCleanMatches(__BOOT.football||[]);DATA.espn={};for(const k in (__BOOT.espn||{}))DATA.espn[k]=szCleanMatches(__BOOT.espn[k]);NEWS=(__BOOT.news&&__BOOT.news.items)||[]}
 if(window.__BOOT)SERIES=__BOOT.series||[];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -2952,7 +2952,7 @@ function cardStatusText(m){
 }
 function matchCard(m,i){
  const _ph=/^(tbc|tba)$/i.test(String(m.home&&m.home.short||''))&&/^(tbc|tba)$/i.test(String(m.away&&m.away.short||''));
- const pair=_ph?'Teams TBC':pair;
+ const pair=_ph?'Teams TBC':esc(m.home.short)+' <span style="color:var(--dim);font-weight:400">vs</span> '+esc(m.away.short);
  const st=m.status==='live'?'<span class="pill live">Live</span>':m.status==='finished'?'<span class="pill fin">FT</span>':'<span class="pill up">'+esc(localTime(m.start)||'Soon')+'</span>';
  const icon='';
  const stxt=(m.status==='live'&&m.statusText?'<span class="stxt">'+esc(cardStatusText(m))+'</span>':'')+(m.status==='live'&&m.scoreDelayed?'<span class="stxt" title="Live update from the source is delayed">Score may be delayed</span>':'');
@@ -2969,6 +2969,24 @@ function matchCard(m,i){
    body=teamRow(m.home,hv?hv.replace(/^[A-Z]+ /,''):null)+teamRow(m.away,av?av.replace(/ [A-Z]+$/,''):null);
  }
  return '<div class="card '+m.sport+' '+m.status+(m.status==='finished'?' fin':'')+'" data-id="'+esc(m.id)+'" data-sport="'+m.sport+'" style="animation-delay:'+Math.min(i*45,400)+'ms"><div class="mt">'+icon+' '+st+stxt+(m.matchType?'<span style="margin-left:'+(stxt?'8px':'auto')+'">'+esc(m.matchType)+'</span>':'')+'</div>'+body+(m.venue&&m.sport!=='f1'?'<div class="venue">Venue: '+esc(m.venue)+'</div>':'')+'</div>';
+}
+function szTidyTitle(t){
+ const w=String(t||'').split(' ');
+ const out=[];
+ for(const x of w){
+  const cur=String(x).replace(/[^A-Za-z.']/g,'');
+  const prev=out.length?String(out[out.length-1]).replace(/[^A-Za-z.']/g,''):'';
+  if(cur&&prev&&cur.toLowerCase()===prev.toLowerCase())continue;
+  out.push(x);
+ }
+ return out.join(' ');
+}
+function szCleanMatches(list){
+ const horizon=Date.now()+7*864e5;
+ return (list||[]).filter(m=>!(m&&m.status==='upcoming'&&m.start&&Date.parse(m.start)>horizon)).map(m=>{
+  if(!m||!m.title)return m;
+  return Object.assign({},m,{title:szTidyTitle(m.title)});
+ });
 }
 function allMatches(){const a=[...DATA.cricket,...DATA.football];for(const k in DATA.espn)a.push(...(DATA.espn[k]||[]));return a}
 function flashChanges(list){
@@ -3048,7 +3066,7 @@ async function loadScores(){
  if(SCORE_LOADING)return;SCORE_LOADING=true;
  try{
   const r=await fetch('/api/scores',{cache:'no-store'});const j=await r.json();
-  DATA.cricket=j.cricket||[];DATA.football=j.football||[];DATA.espn=j.espn||{};
+  DATA.cricket=szCleanMatches(j.cricket||[]);DATA.football=szCleanMatches(j.football||[]);DATA.espn={};for(const k in (j.espn||{}))DATA.espn[k]=szCleanMatches(j.espn[k]);
   if(window.szCelebrate)szCelebrate.home(allMatches().filter(m=>TAB==='all'||TAB===m.sport));
   renderStrip();renderScores();
  }catch(e){
@@ -5364,12 +5382,13 @@ async function szSportPage(sport, env) {
   const info = SZ_SPORTS[sport];
   if (!info) return null;
   const blob = await readKV(env, info[1], { matches: [] });
-  const matches = Array.isArray(blob.matches) ? blob.matches : [];
+  const szHorizon = Date.now() + 7 * 864e5;
+  const matches = (Array.isArray(blob.matches) ? blob.matches : []).filter((m) => !(m && m.status === "upcoming" && m.start && Date.parse(m.start) > szHorizon));
   const title = info[0] + " Live Scores, Fixtures & Results - ScoreZaap";
   const desc = "Follow " + info[0] + " live scores, fixtures, results and sports news on ScoreZaap. " + { cricket: "Read scorecards, overs and run rates.", football: "Follow goals, match status and football results.", nba: "Read NBA scores, periods and overtime.", mlb: "Follow MLB scores and baseball results.", nhl: "Follow NHL scores and hockey results.", tennis: "Read tennis scores, sets and tie-breaks.", f1: "Follow Formula 1 results and race timing." }[sport];
   const url = "https://scorezaap.tech/sports/" + sport;
   const listRows = (ms) => ms.map((m) => {
-    const names = String(m.title || (m.home?.name || "") + " vs " + (m.away?.name || "")).replace(/^TBC vs TBC/i, "Teams TBC");
+    const names = String(m.title || (m.home?.name || "") + " vs " + (m.away?.name || "")).replace(/\b([A-Za-z][A-Za-z.']*)\s+\1\b/g, "$1").replace(/^TBC vs TBC/i, "Teams TBC");
     const href = "/match/" + sport + "/" + encodeURIComponent(m.id);
     // A visitor needs the score and the kick-off time, not the provider's raw
     // status code: this page used to print "TIMED" with nothing else.
