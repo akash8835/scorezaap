@@ -5367,6 +5367,84 @@ function szMatchArchiveHtml(posts, page, total, pageSize) {
 __name(szMatchArchiveHtml, 'szMatchArchiveHtml');
 
 var SZ_SPORTS = { cricket: ["Cricket", "cricket"], football: ["Football", "football"], nba: ["NBA basketball", "espn_nba"], mlb: ["MLB baseball", "espn_mlb"], nhl: ["NHL hockey", "espn_nhl"], tennis: ["Tennis", "espn_tennis"], f1: ["Formula 1", "espn_f1"] };
+// One shared live board. Every live-facing surface reads this instead of the
+// cron snapshot, so freshness stops depending on how often each sport's cron
+// slot runs. A part is fetched at most once per gate window per isolate, and a
+// KV gate keeps other isolates from repeating the same upstream call. When a
+// provider pushes back, the last good snapshot is served with its real age and
+// marked stale, so a page can say "updated 4 min ago" instead of implying live.
+var SZ_LIVE_GATES = { cricket: 60e3, football: 120e3, espn: 60e3 };
+var SZ_LIVE_PARTS = {};
+var SZ_LIVE_PENDING = {};
+function szLiveGate(key) { return SZ_LIVE_GATES[key] || 60e3; }
+async function szLivePart(env, key, loader, snapshot) {
+  const gate = szLiveGate(key);
+  const now = Date.now();
+  const cur = SZ_LIVE_PARTS[key];
+  if (cur && now - cur.at < gate) return cur;
+  if (SZ_LIVE_PENDING[key]) return SZ_LIVE_PENDING[key];
+  SZ_LIVE_PENDING[key] = (async () => {
+    try {
+      const kv = env.SPORTS_KV;
+      const kvKey = "live_gate_" + key;
+      let lastFetch = 0;
+      try { lastFetch = Number(await kv.get(kvKey)) || 0; } catch (e) {
+      }
+      if (now - lastFetch >= gate) {
+        try { await kv.put(kvKey, String(now), { expirationTtl: 300 }); } catch (e) {
+        }
+        const fresh = await loader().catch(() => null);
+        if (Array.isArray(fresh)) {
+          const part = { matches: fresh, at: Date.now(), live: true };
+          SZ_LIVE_PARTS[key] = part;
+          return part;
+        }
+      }
+      const snap = snapshot && Array.isArray(snapshot.matches) ? snapshot : { matches: [], at: 0 };
+      const part = { matches: snap.matches, at: Number(snap.at) || 0, live: false };
+      if (!cur || part.at >= cur.at) SZ_LIVE_PARTS[key] = part;
+      return SZ_LIVE_PARTS[key];
+    } finally {
+      SZ_LIVE_PENDING[key] = null;
+    }
+  })();
+  return SZ_LIVE_PENDING[key];
+}
+async function szLiveBoard(env) {
+  const snapOf = (key) => readKV(env, key, { at: 0, matches: [] }).catch(() => ({ at: 0, matches: [] }));
+  const spec = (k) => (ESPN_SPORTS || []).find((x) => x.key === k);
+  const [cSnap, fSnap, nbaSnap, mlbSnap, nhlSnap, tenSnap, f1Snap] = await Promise.all([
+    snapOf("cricket"), snapOf("football"), snapOf("espn_nba"), snapOf("espn_mlb"), snapOf("espn_nhl"), snapOf("espn_tennis"), snapOf("espn_f1")
+  ]);
+  const espnLoader = (key) => () => {
+    const sp = spec(key);
+    return sp ? fetchEspnSport(sp) : Promise.resolve(null);
+  };
+  const [c, f, nba, mlb, nhl, ten, f1] = await Promise.all([
+    szLivePart(env, "cricket", () => fetchCricket(env), cSnap),
+    szLivePart(env, "football", () => fetchFootball(env, {}, fSnap.matches), fSnap),
+    szLivePart(env, "espn_nba", espnLoader("nba"), nbaSnap),
+    szLivePart(env, "espn_mlb", espnLoader("mlb"), mlbSnap),
+    szLivePart(env, "espn_nhl", espnLoader("nhl"), nhlSnap),
+    szLivePart(env, "espn_tennis", espnLoader("tennis"), tenSnap),
+    szLivePart(env, "espn_f1", espnLoader("f1"), f1Snap)
+  ]);
+  const now = Date.now();
+  const ageOf = (p) => (p && p.at ? Math.max(0, Math.round((now - p.at) / 1000)) : null);
+  const parts = { cricket: c, football: f, nba, mlb, nhl, tennis: ten, f1 };
+  const age = {};
+  const stale = {};
+  for (const k in parts) {
+    age[k] = ageOf(parts[k]);
+    stale[k] = parts[k] ? !parts[k].live : true;
+  }
+  return {
+    cricket: c.matches, football: f.matches,
+    espn: { nba: nba.matches, mlb: mlb.matches, nhl: nhl.matches, tennis: ten.matches, f1: f1.matches },
+    updated: { cricket: c.at, football: f.at, live: now },
+    age, stale
+  };
+}
 function szSportRowLabel(sport, raw) {
   const t = String(raw || "");
   if (/^(TIMED|SCHEDULED)$/i.test(t)) return "Scheduled";
@@ -6196,15 +6274,14 @@ var index_default = {
         } catch (e) {
         }
       }
-      const [c2, f2, nba2, mlb2, nhl2, tennis2, f12] = await Promise.all([
-        readKV(env, "cricket", { at: 0, matches: [] }),
-        readKV(env, "football", { at: 0, matches: [] }),
-        readKV(env, "espn_nba", { matches: [] }),
-        readKV(env, "espn_mlb", { matches: [] }),
-        readKV(env, "espn_nhl", { matches: [] }),
-        readKV(env, "espn_tennis", { matches: [] }),
-        readKV(env, "espn_f1", { matches: [] })
-      ]);
+      const szBoard = await szLiveBoard(env);
+      const c2 = { matches: szBoard.cricket, at: szBoard.updated.cricket };
+      const f2 = { matches: szBoard.football, at: szBoard.updated.football };
+      const nba2 = { matches: szBoard.espn.nba };
+      const mlb2 = { matches: szBoard.espn.mlb };
+      const nhl2 = { matches: szBoard.espn.nhl };
+      const tennis2 = { matches: szBoard.espn.tennis };
+      const f12 = { matches: szBoard.espn.f1 };
       try {
         const liveCbz = c2.matches.filter((m) => szCricketNeedsOverlay(m)).sort((a, b) => String(b.start || "").localeCompare(String(a.start || ""))).slice(0, 6);
         for (const m of liveCbz) {
@@ -6241,9 +6318,14 @@ var index_default = {
       } catch (e) {
       }
       let liveAt = null;
-      try {
-        liveAt = await szLiveOverlay(c2, f2, { nba: nba2, mlb: mlb2, nhl: nhl2, tennis: tennis2, f1: f12 });
-      } catch (e) {
+      // The board is already fresh when every part came back live; the overlay
+      // only earns its extra provider calls while a part is running on a saved
+      // snapshot.
+      if (Object.keys(szBoard.stale).some((k) => szBoard.stale[k])) {
+        try {
+          liveAt = await szLiveOverlay(c2, f2, { nba: nba2, mlb: mlb2, nhl: nhl2, tennis: tennis2, f1: f12 });
+        } catch (e) {
+        }
       }
       try {
         const verified = new Map((c2.matches || []).filter((m) => m.celebrationVerifiedAt).map((m) => [String(m.id), m]));
@@ -6274,9 +6356,11 @@ var index_default = {
         cricket: c2.matches,
         football: f2.matches,
         espn: { nba: nba2.matches, mlb: mlb2.matches, nhl: nhl2.matches, tennis: tennis2.matches, f1: f12.matches },
-        updated: { cricket: c2.at, football: f2.at, live: liveAt },
+        updated: { cricket: c2.at, football: f2.at, live: liveAt || szBoard.updated.live },
+        age: szBoard.age,
+        stale: szBoard.stale,
         live: [...c2.matches, ...f2.matches].some((m) => m.status === "live")
-      }, 200, { "Cache-Control": "public, max-age=2" });
+      }, 200, { "Cache-Control": "public, max-age=10" });
       if (szCache) {
         try {
           ctx.waitUntil(szCache.put(szKey, szResp.clone()).catch(() => null));
@@ -7195,16 +7279,17 @@ ${snapshot}${liveSc}` },
     if (path !== "/" && path !== "/index.html") {
       return new Response('<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Page not found - ScoreZaap</title><style>body{font-family:system-ui,sans-serif;background:#0b1020;color:#e8ecf5;display:flex;min-height:100vh;align-items:center;justify-content:center;margin:0;text-align:center}a{color:#4ade80}</style></head><body><div><h1>404</h1><p>This page does not exist.</p><p><a href="/">Go to ScoreZaap live scores</a></p></div></body></html>', { status: 404, headers: { "Content-Type": "text/html;charset=UTF-8", "Cache-Control": "public, max-age=300" } });
     }
-    const [c, f, n, nba, mlb, nhl, tennis, f1] = await Promise.all([
-      readKV(env, "cricket", { at: 0, matches: [] }),
-      readKV(env, "football", { at: 0, matches: [] }),
-      readKV(env, "news", { at: 0, items: [] }),
-      readKV(env, "espn_nba", { matches: [] }),
-      readKV(env, "espn_mlb", { matches: [] }),
-      readKV(env, "espn_nhl", { matches: [] }),
-      readKV(env, "espn_tennis", { matches: [] }),
-      readKV(env, "espn_f1", { matches: [] })
+    const [szHomeBoard, n] = await Promise.all([
+      szLiveBoard(env),
+      readKV(env, "news", { at: 0, items: [] })
     ]);
+    const c = { matches: szHomeBoard.cricket, at: szHomeBoard.updated.cricket };
+    const f = { matches: szHomeBoard.football, at: szHomeBoard.updated.football };
+    const nba = { matches: szHomeBoard.espn.nba };
+    const mlb = { matches: szHomeBoard.espn.mlb };
+    const nhl = { matches: szHomeBoard.espn.nhl };
+    const tennis = { matches: szHomeBoard.espn.tennis };
+    const f1 = { matches: szHomeBoard.espn.f1 };
     const seenSer = {};
     for (const m of c.matches) {
       const tail = String(m.title || "").split(",").pop().trim();
