@@ -5,7 +5,7 @@ const szBlogEsc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;',
 const szDailyTimeLabel=iso=>{const d=new Date(iso);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}).format(d):''};
 const szItemCredit=()=>'Source: example';
 const c=vm.createContext({szBlogEsc,szDailyTimeLabel,szItemCredit,__name:f=>f,__name2:f=>f});
-vm.runInContext(grab('function szIstStamp(', 'function szNotebookPage('),c);
+vm.runInContext(grab('function szIstStamp(', 'async function szNotebookPage('),c);
 
 // A headline row must read as a time, not as the feed's ISO stamp.
 const html=c.szHeadlineBlock({items:[{link:'https://example.com/a',title:'Joshua beats Fury',published:'2026-12-12T04:32:38.000Z'}]},{});

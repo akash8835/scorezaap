@@ -5823,7 +5823,11 @@ async function szAutoRun(env) {
     try {
       const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(/* @__PURE__ */ new Date());
       const oldBook = await szAutoGet(env, "notebook");
-      if (!oldBook || oldBook.day !== day) {
+      // Once a day left a morning snapshot saying "live" about matches that
+      // finished hours later. Refresh every few hours so the notebook follows
+      // the day it describes.
+      const bookAgeMs = oldBook && oldBook.published ? Date.now() - Date.parse(oldBook.published) : Infinity;
+      if (!oldBook || oldBook.day !== day || !(bookAgeMs < 3 * 36e5)) {
         const blocks = [];
         let total = 0;
         for (const [sport, key] of [["cricket", "cricket"], ["football", "football"], ["nba", "espn_nba"], ["mlb", "espn_mlb"], ["nhl", "espn_nhl"], ["tennis", "espn_tennis"], ["f1", "espn_f1"]]) {
@@ -5902,8 +5906,28 @@ function szHeadlineBlock(data, enr) {
   }).join("") + "</ul></section>";
 }
 __name(szHeadlineBlock, "szHeadlineBlock");
-function szNotebookPage(book) {
+async function szNotebookPage(book, env) {
   if (!book) return null;
+  // The notebook stores a snapshot; a match that was live when it was written
+  // can be finished by the time a reader opens it. Show the current state of
+  // the same match instead of the snapshot's status and score.
+  if (env) {
+    for (const b of book.blocks || []) {
+      try {
+        const key = b.sport === "cricket" ? "cricket" : b.sport === "football" ? "football" : "espn_" + b.sport;
+        const cur = await readKV(env, key, { matches: [] });
+        const byId = {};
+        for (const m of cur.matches || []) byId[String(m.id)] = m;
+        b.matches = (b.matches || []).map((m) => {
+          const now = byId[String(m.id)];
+          if (!now) return m;
+          const sc = (now.scores || []).map((x) => x.value).join(" | ");
+          return { ...m, status: now.status || m.status, score: sc || m.score };
+        });
+      } catch (e) {
+      }
+    }
+  }
   const p = { slug: "scoreboard-notebook", category: "Live scores", title: "Scoreboard notebook: read the latest match snapshots", description: "A daily, data-backed look at match status, scores and fixtures across sports.", body: "<section><h2>A snapshot, not a prediction</h2><p>Updated " + szBlogEsc(book.published) + " UTC from " + book.total + " dated match records. This notebook is generated from structured score data, not AI-written match reporting. A live score can change; a scheduled fixture is not a confirmed result.</p></section>" + book.blocks.map((b) => "<section><h2>" + szBlogEsc(SZ_SPORTS[b.sport]?.[0] || b.sport) + "</h2><p>Source snapshot: " + szBlogEsc(b.checked) + " UTC.</p><ul>" + b.matches.map((m) => '<li><a href="/match/' + encodeURIComponent(b.sport) + "/" + encodeURIComponent(m.id) + '">' + szBlogEsc(m.title) + "</a> \xB7 " + szBlogEsc(m.status) + (m.status === "upcoming" ? " \xB7 Starts " + szBlogEsc(szIstStamp(m.start) || m.start) : m.score ? " \xB7 " + szBlogEsc(m.score) : " \xB7 Score unavailable") + "</li>").join("") + "</ul><p>" + (b.sport === "cricket" ? "Read runs, wickets and overs together. For example, 19.5 overs means 19 completed overs plus five valid balls, not 19.5 decimal overs. A score alone does not establish a win; check the result and innings status." : b.sport === "football" ? "Read the match clock with the status. A halftime score is not the final result, and added time can extend beyond the minimum displayed." : b.sport === "tennis" ? "Separate points, games and sets. A player leading one set has not necessarily won the match; the competition format and final status decide that." : "Keep the score and event status together. Period, inning, session and overtime labels can change how a scoreboard should be read.") + '</p><p><a href="/sports/' + b.sport + '">Open the current ' + szBlogEsc(SZ_SPORTS[b.sport]?.[0] || b.sport) + " board</a></p></section>").join("") + "<section><h2>What this page cannot establish</h2><p>These records do not establish injuries, selection changes, quotations or why a team won. Check the linked match page for updates and primary organisers for those details. We keep the last good notebook when no recent data is available instead of inventing a new report.</p></section>", sources: [["https://scorezaap.tech/", "ScoreZaap dated API scoreboards (Cricbuzz and ESPN sources)"]] };
   const temp = SZ_BLOG_POSTS;
   SZ_BLOG_POSTS = [p, ...temp];
@@ -5972,7 +5996,7 @@ var index_default = {
       return json({ version: SZ_AUTO_VERSION, ...h, cron_debug: dbgs, football_ok: !fbBad, state: age > 45 * 6e4 ? "stalled" : h?.errors?.length || fbBad ? "degraded" : "ok", ...age > 45 * 6e4 ? { note: "News job has not completed for 45+ minutes; check for Cloudflare CPU-limit kills" } : {} }, age > 45 * 6e4 ? 503 : 200, { "Cache-Control": "no-store" });
     }
     if (path === "/blog/scoreboard-notebook") {
-      const page2 = szNotebookPage(await szAutoGet(env, "notebook"));
+      const page2 = await szNotebookPage(await szAutoGet(env, "notebook"), env);
       return page2 ? htmlOut(page2, { "Cache-Control": "public, max-age=60" }) : new Response("Notebook awaiting fresh score data", { status: 503 });
     }
     if (path.startsWith("/blog/sports-results-")) {
