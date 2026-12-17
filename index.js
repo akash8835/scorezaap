@@ -5420,8 +5420,21 @@ async function szLiveBoard(env) {
     const sp = spec(key);
     return sp ? fetchEspnSport(sp) : Promise.resolve(null);
   };
+  // Cricket is served from the free Cricbuzz list on the short gate; the keyed
+  // CricAPI call only runs when its snapshot is nearly ten minutes old, because
+  // that key has a small daily allowance.
+  const cricketLoader = async () => {
+    const cbz = await fetchCricketCbz(env).catch(() => null);
+    let api = null;
+    const apiAge = cSnap && cSnap.at ? Date.now() - Number(cSnap.at) : Infinity;
+    if (!(cbz && cbz.length) || apiAge > 9 * 60e3) api = await fetchCricket(env).catch(() => null);
+    const merged = dedupeCricket([...(cbz || []), ...(api || [])]);
+    const rank2 = { live: 0, upcoming: 1, finished: 2 };
+    merged.sort((a, b) => (rank2[a.status] != null ? rank2[a.status] : 1) - (rank2[b.status] != null ? rank2[b.status] : 1) || (a.status === "finished" ? String(b.start || "").localeCompare(String(a.start || "")) : String(a.start || "").localeCompare(String(b.start || ""))));
+    return merged.length ? merged.slice(0, 60) : null;
+  };
   const [c, f, nba, mlb, nhl, ten, f1] = await Promise.all([
-    szLivePart(env, "cricket", () => fetchCricket(env), cSnap),
+    szLivePart(env, "cricket", cricketLoader, cSnap),
     szLivePart(env, "football", () => fetchFootball(env, {}, fSnap.matches), fSnap),
     szLivePart(env, "espn_nba", espnLoader("nba"), nbaSnap),
     szLivePart(env, "espn_mlb", espnLoader("mlb"), mlbSnap),
