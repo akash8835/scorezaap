@@ -4061,7 +4061,8 @@ function timelinePane(){
 function statsPane(){
  if(!STATS||!STATS.length)return '<div class="pane"><div class="note">Match stats (possession, shots, corners and more) appear here during and after the game.</div></div>';
  const num=v=>{const n=parseFloat(String(v).replace('%',''));return isNaN(n)?0:n};
- return '<div class="pane fadeup"><div class="stats">'+STATS.map(r=>{
+ const _hn=esc((DETAIL&&DETAIL.home)||'Home'),_an=esc((DETAIL&&DETAIL.away)||'Away');
+ return '<div class="pane fadeup"><div class="stats"><div class="srow"><div class="sval">'+_hn+'</div><div class="smid"><div class="slabel">Team</div></div><div class="sval a">'+_an+'</div></div>'+STATS.map(r=>{
   const hn=num(r.home),an=num(r.away),tot=(hn+an)||1;
   const hp=Math.round(hn/tot*100);
   return '<div class="srow"><div class="sval">'+esc(r.home)+'</div><div class="smid"><div class="slabel">'+esc(r.label)+'</div><div class="sbar"><i style="width:'+hp+'%"></i></div></div><div class="sval a">'+esc(r.away)+'</div></div>';
@@ -4832,7 +4833,7 @@ function matchSSR(sport, j) {
     h += "<h2>Key events</h2><ul>" + j.timeline.map((t) => "<li>" + ssrEsc([t.min, t.type, t.text].filter(Boolean).join(" - ")) + "</li>").join("") + "</ul>";
   }
   if (Array.isArray(j.stats) && j.stats.length) {
-    h += "<h2>Team stats</h2><table><tbody>" + j.stats.map((s) => "<tr><td>" + ssrEsc(s.label) + "</td><td>" + ssrEsc(s.home) + "</td><td>" + ssrEsc(s.away) + "</td></tr>").join("") + "</tbody></table>";
+    h += "<h2>Team stats</h2><table><thead><tr><th>Stat</th><th>" + ssrEsc(d.home || "Home") + "</th><th>" + ssrEsc(d.away || "Away") + "</th></tr></thead><tbody>" + j.stats.map((s) => "<tr><td>" + ssrEsc(s.label) + "</td><td>" + ssrEsc(s.home) + "</td><td>" + ssrEsc(s.away) + "</td></tr>").join("") + "</tbody></table>";
   }
   if (Array.isArray(j.commentary) && j.commentary.length) {
     h += "<h2>Commentary</h2><ul>" + j.commentary.slice(0, 30).map((c) => "<li>" + ssrEsc((c.over ? c.over + ": " : c.min ? c.min + " - " : "") + c.text) + "</li>").join("") + "</ul>";
