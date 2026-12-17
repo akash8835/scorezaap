@@ -5448,7 +5448,16 @@ async function szLiveBoard(env) {
       };
       const allNumbered = m.scores.every((sc) => numOf(sc) != null);
       if (!allNumbered) continue;
-      m.scores = m.scores.map((sc, i) => ({ sc, i })).sort((a, b) => numOf(a.sc) - numOf(b.sc) || a.i - b.i).map((x) => x.sc);
+      // Within one innings number the team that batted first comes first, so a
+      // four-innings match reads 1st, 2nd, 3rd, 4th rather than team by team.
+      const teamOf = (sc) => String(sc && sc.inning || "").replace(/\s*\d+\s*$/, "").trim();
+      const teamOrder = {};
+      let nextTeam = 0;
+      for (const sc of m.scores) {
+        const tm = teamOf(sc);
+        if (!(tm in teamOrder)) teamOrder[tm] = nextTeam++;
+      }
+      m.scores = m.scores.map((sc, i) => ({ sc, i })).sort((a, b) => numOf(a.sc) - numOf(b.sc) || (teamOrder[teamOf(a.sc)] || 0) - (teamOrder[teamOf(b.sc)] || 0) || a.i - b.i).map((x) => x.sc);
     }
     const rank2 = { live: 0, upcoming: 1, finished: 2 };
     merged.sort((a, b) => (rank2[a.status] != null ? rank2[a.status] : 1) - (rank2[b.status] != null ? rank2[b.status] : 1) || (a.status === "finished" ? String(b.start || "").localeCompare(String(a.start || "")) : String(a.start || "").localeCompare(String(b.start || ""))));
