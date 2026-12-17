@@ -1363,6 +1363,14 @@ function szFootballStatusText(status) {
 // ESPN's scoreboard says pre/in/post plus a description. A post game that was
 // suspended or abandoned is not a finished one, and a postponed game is not
 // upcoming-with-a-score; both used to fall through to the wrong side.
+function szTennisStatusLabel(round, st) {
+  const head = round && round.displayName ? round.displayName + " \xB7 " : "";
+  const detail = String(st && st.shortDetail || "").trim();
+  const set = /^([1-5])(st|nd|rd|th)$/i.exec(detail);
+  if (set) return head + "Set " + set[1];
+  if (st && (st.state === "post" || st.completed) && (!detail || /^final$/i.test(detail))) return head + "Finished";
+  return head + detail;
+}
 function szEspnStatusState(st) {
   const s = st || {};
   const state = String(s.state || "").toLowerCase();
@@ -1563,7 +1571,7 @@ function espnTennisToMatches(label, d) {
           home: { name: nm(comps[0]), short: short(comps[0]) },
           away: { name: nm(comps[1]), short: short(comps[1]) },
           status: szEspnStatusState(st),
-          statusText: (c.round?.displayName ? c.round.displayName + " \xB7 " : "") + (st.shortDetail || ""),
+          statusText: szTennisStatusLabel(c.round, st),
           scores: comps[0].linescores ? [{ inning: e.shortName || e.name, value: `${sets[0] || ""} | ${sets[1] || ""}` }] : [],
           venue: c.venue?.fullName || e.name,
           start: c.date || c.startDate,
@@ -2991,13 +2999,16 @@ function renderScores(){
  $('#news').style.display='none';el.style.display='';
  let list=orderMatches(TAB==='all'?allMatches():(DATA[TAB]||DATA.espn[TAB]||[]),TAB==='all');
  if(!list.length){el.innerHTML='<div class="empty"><div class="big">'+(ICONS[TAB]||'\u{1F3DF}\uFE0F')+'</div>No matches here right now.<br>Live action lands the moment it starts.</div>';return}
- const groups={};list.forEach(m=>{const gk=TAB==='cricket'?(m.series||m.matchType||'Matches'):(m.matchType||'Matches');(groups[gk]=groups[gk]||[]).push(m)});
+ const groups={};
+ const liveFirst=TAB==='all'?list.filter(m=>m.status==='live'):[];
+ const grouped=TAB==='all'?list.filter(m=>m.status!=='live'):list;
+ grouped.forEach(m=>{const gk=TAB==='cricket'?(m.series||m.matchType||'Matches'):(m.matchType||'Matches');(groups[gk]=groups[gk]||[]).push(m)});
  let chips='';
  if(TAB==='cricket')chips='<div class="serchips"><a class="serchip" href="/rankings">\u{1F3C6} ICC Rankings</a><a class="serchip" href="/schedule">\u{1F4C5} Schedule</a><a class="serchip" href="/archives">\u{1F5C2}\uFE0F Archives</a>'+SERIES.map(x=>'<a class="serchip" href="/series/cricket/'+x.id+'">'+esc(x.name)+'</a>').join('')+'</div>';
  if(TAB==='football'){const seen={};list.forEach(m=>{if(m.comp&&m.matchType&&!seen[m.comp])seen[m.comp]=m.matchType});const ks=Object.keys(seen);if(ks.length)chips='<div class="serchips">'+ks.slice(0,8).map(k=>'<a class="serchip" href="/series/football/'+k+'">'+esc(seen[k])+'</a>').join('')+'</div>'}
  if(['nba','mlb','nhl','f1'].includes(TAB))chips='<div class="serchips"><a class="serchip" href="/series/'+TAB+'/x">\u{1F3C6} Standings & season hub</a></div>';
 
- let html=chips+Object.entries(groups).map(([g,ms])=>'<div class="sect"><i>'+esc(g)+'</i></div>'+ms.map((m,i)=>matchCard(m,i)).join('')).join('');
+ let html=chips+(liveFirst.length?'<div class="sect live-sect"><i>\u{1F534} Live now</i></div>'+liveFirst.map((m,i)=>matchCard(m,i)).join(''):'')+Object.entries(groups).map(([g,ms])=>'<div class="sect"><i>'+esc(g)+'</i></div>'+ms.map((m,i)=>matchCard(m,i)).join('')).join('');
  el.classList.toggle('few',TAB!=='all'&&list.length<=2);
  if(TAB!=='all'&&list.length<=2){
   html+='<div class="fillcard"><div class="fbig">'+(ICONS[TAB]||'\u{1F3DF}\uFE0F')+'</div><b>That\u2019s all the live '+esc(TAB.toUpperCase())+' action right now</b><p>New matches land here the moment they start - check back closer to match time.</p>'+(['nba','mlb','nhl','f1'].includes(TAB)?'<a class="serchip" href="/series/'+TAB+'/x">\u{1F3C6} '+esc(TAB.toUpperCase())+' standings & season hub</a>':'')+(TAB==='tennis'?'<a class="serchip" href="/" onclick="return false" style="opacity:.6;cursor:default">ATP \xB7 WTA \xB7 Grand Slams covered</a>':'')+'</div>';

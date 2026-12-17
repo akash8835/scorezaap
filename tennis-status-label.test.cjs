@@ -1,0 +1,17 @@
+const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict');
+const src = fs.readFileSync('index.js', 'utf8');
+const c = vm.createContext({});
+vm.runInContext(src.slice(src.indexOf('function szTennisStatusLabel'), src.indexOf('function szEspnStatusState')), c);
+const L = c.szTennisStatusLabel;
+const dot = ' \xB7 ';
+
+assert.equal(L({ displayName: 'Round 2' }, { state: 'in', shortDetail: '1st' }), 'Round 2' + dot + 'Set 1');
+assert.equal(L({ displayName: 'Round 2' }, { state: 'in', shortDetail: '3rd' }), 'Round 2' + dot + 'Set 3');
+assert.equal(L({ displayName: 'Round 2' }, { state: 'post', shortDetail: 'Final' }), 'Round 2' + dot + 'Finished');
+assert.equal(L({ displayName: 'Round 2' }, { state: 'post', completed: true }), 'Round 2' + dot + 'Finished');
+assert.equal(L({ displayName: 'Round 1' }, { state: 'post', shortDetail: 'Retired' }), 'Round 1' + dot + 'Retired');
+assert.equal(L(null, { state: 'in', shortDetail: '2nd' }), 'Set 2');
+assert.equal(L({ displayName: 'Semifinal' }, { state: 'in', shortDetail: 'Suspended' }), 'Semifinal' + dot + 'Suspended');
+assert.equal(L({ displayName: 'Semifinal' }, {}), 'Semifinal' + dot);
+
+console.log('tennis status labels ok');
