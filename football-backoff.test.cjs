@@ -28,7 +28,7 @@ function db() {
  responder=()=>new Response(null,{status:429,headers:{'Retry-After':'120'}});await c.szFdFetch({DB:database},'mock');const until=database.until;release(new Response('{}'));await pending;assert.equal(database.until,until);
  // Run the production list loader with mocked providers and no network.
  const start=source.indexOf('async function fetchFootball('),end=source.indexOf('__name(fetchFootball',start);
- Object.assign(c,{FOOT_API:'mock',FOOT_COMPS:['PL','ELC','BL1','SA','PD','FL1','DED','PPL','BSA','CL'],FOOT_ESPN_LEAGUES:[],FOOT_TO_ESPN:{},szFootballReconcile:async()=>{}});
+ Object.assign(c,{FOOT_API:'mock',FOOT_COMPS:['PL','ELC','BL1','SA','PD','FL1','DED','PPL','BSA','CL'],FOOT_ESPN_LEAGUES:[],FOOT_ESPN_BOARD_DAYS:[],FOOT_TO_ESPN:{},szFootballReconcile:async()=>{}});
  vm.runInContext(source.slice(start,end),c);
  database.until=0;calls=0;responder=()=>new Response(null,{status:429});const stats={};await assert.rejects(c.fetchFootball({DB:database},stats,[]));assert.equal(calls,1);assert.equal(stats.fdFailed.length,10);assert.equal(stats.backoff,true);
  now+=61000;database.until=0;calls=0;responder=()=>new Response(JSON.stringify({matches:[]}));await assert.rejects(c.fetchFootball({DB:database},{},[]));assert.equal(calls,1);

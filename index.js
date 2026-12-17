@@ -1054,6 +1054,8 @@ __name222222(fetchCricket, "fetchCricket");
 __name2222222(fetchCricket, "fetchCricket");
 __name22222222(fetchCricket, "fetchCricket");
 var FOOT_COMPS = ["PL", "ELC", "BL1", "SA", "PD", "FL1", "DED", "PPL", "BSA", "CL"];
+// Day offsets for ESPN's all-leagues football board: yesterday, today, tomorrow.
+var FOOT_ESPN_BOARD_DAYS = [-1, 0, 1];
 var FOOT_ESPN_LEAGUES = [["uefa.nations", "UEFA Nations League"], ["fifa.friendly", "International Friendly"], ["fifa.worldq.uefa", "World Cup Qualifiers - UEFA"], ["fifa.worldq.afc", "World Cup Qualifiers - AFC"], ["fifa.worldq.conmebol", "World Cup Qualifiers - CONMEBOL"]];
 var FOOT_COMP_SLUG = { PL: "eng.1", ELC: "eng.2", BL1: "ger.1", SA: "ita.1", PD: "esp.1", FL1: "fra.1", DED: "ned.1", PPL: "por.1", BSA: "bra.1", CL: "uefa.champions" };
 // football-data.org team name -> ESPN team id. Verified one by one; unmapped teams are never reconciled.
@@ -1378,6 +1380,7 @@ async function fetchFootball(env, stats, prev) {
   const h2 = { "X-Auth-Token": env.FOOTBALL_DATA_KEY };
   const out = [];
   const seenIds = {};
+  const seenEspn = {};
   const results = [];
   stats.fdStatus = {};
   stats.fdFailed = [];
@@ -1445,11 +1448,38 @@ async function fetchFootball(env, stats, prev) {
         const mm = espnEventToMatch("football", "soccer/" + lg, "\u26BD", e, label);
         mm.comp = null;
         mm.espnLeague = lg;
+        if (seenEspn[e.id] != null) continue;
+        seenEspn[e.id] = 1;
         if (seenIds[mm.id]) continue;
         seenIds[mm.id] = 1;
         out.push(mm);
       }
     } catch (e) {
+    }
+  }
+  // The five named boards above only carry their current matchday, so every
+  // other competition - cups, the big domestic leagues, anything on a Tuesday
+  // - never reached the site: no results, no scores, no fixtures. ESPN's
+  // all-leagues board takes a date and returns every match it knows for it,
+  // which is the only free feed that still has yesterday. Live and upcoming
+  // rows come from the other sources; this one is here for the results.
+  for (const day of FOOT_ESPN_BOARD_DAYS) {
+    const ds = new Date(Date.now() + day * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
+    let sb = null;
+    try {
+      const r4 = await fetch(`${ESPN_API}/soccer/all/scoreboard?dates=${ds}`, { headers: { "User-Agent": "Mozilla/5.0 (ScoreZaap)" } });
+      if (r4.ok) sb = await r4.json();
+    } catch (e) {
+    }
+    for (const e of sb && sb.events || []) {
+      if (!e || e.id == null || seenEspn[e.id] != null) continue;
+      seenEspn[e.id] = 1;
+      const mm = espnEventToMatch("football", "soccer/all", "\u26BD", e, "Football");
+      mm.comp = null;
+      mm.espnLeague = null;
+      if (seenIds[mm.id]) continue;
+      seenIds[mm.id] = 1;
+      out.push(mm);
     }
   }
   if (!stats.fdOk) throw new Error("football-data returned no competitions: " + JSON.stringify(stats.fdStatus || {}));
@@ -1459,7 +1489,13 @@ async function fetchFootball(env, stats, prev) {
   if (!out.length) throw new Error("football-data empty across competitions");
   await szFootballReconcile(out, stats);
   const rank = { live: 0, upcoming: 1, finished: 2 };
-  return out.sort((a, b) => rank[a.status] - rank[b.status] || (a.status === "finished" ? new Date(b.start) - new Date(a.start) : new Date(a.start) - new Date(b.start)));
+  const sorted = out.sort((a, b) => rank[a.status] - rank[b.status] || (a.status === "finished" ? new Date(b.start) - new Date(a.start) : new Date(a.start) - new Date(b.start)));
+  // Three days of every league is a lot of rows; the page needs the live and
+  // upcoming ones plus a decent run of recent results, not the whole board.
+  const liveRows = sorted.filter((m) => m.status === "live");
+  const upRows = sorted.filter((m) => m.status === "upcoming");
+  const finRows = sorted.filter((m) => m.status === "finished").slice(0, 80);
+  return liveRows.concat(upRows, finRows);
 }
 __name(fetchFootball, "fetchFootball");
 __name2(fetchFootball, "fetchFootball");
@@ -5295,7 +5331,14 @@ async function szSportPage(sport, env) {
   const lists = matches.slice(0, 50).map((m) => {
     const names = m.title || (m.home?.name || "") + " vs " + (m.away?.name || "");
     const href = "/match/" + sport + "/" + encodeURIComponent(m.id);
-    return '<li style="padding:14px 0;border-bottom:1px solid var(--line)"><a href="' + href + '">' + szBlogEsc(names) + '</a><br><span style="color:var(--dim)">' + szBlogEsc(m.statusText || m.status || "") + "</span></li>";
+    // A visitor needs the score and the kick-off time, not the provider's raw
+    // status code: this page used to print "TIMED" with nothing else.
+    const score = Array.isArray(m.scores) && m.scores.length ? m.scores.map((s) => ((s.inning ? s.inning + " " : "") + (s.value || "")).trim()).filter(Boolean).join(", ") : "";
+    const raw = String(m.statusText || m.status || "");
+    const label = /^(TIMED|SCHEDULED)$/i.test(raw) ? "Scheduled" : raw;
+    const when = m.status === "upcoming" && m.start ? szMatchDateTime(m.start) : "";
+    const bits = [score, when ? (when + " IST") : "", label].filter(Boolean).join(" \u00B7 ");
+    return '<li style="padding:14px 0;border-bottom:1px solid var(--line)"><a href="' + href + '">' + szBlogEsc(names) + '</a><br><span style="color:var(--dim)">' + szBlogEsc(bits) + "</span></li>";
   }).join("");
   const category = { cricket: "Cricket", football: "Football", tennis: "Tennis", nba: "Basketball", mlb: "Baseball", nhl: "Hockey", f1: "Formula 1" }[sport];
   const latest = SZ_NEWS_POSTS.filter((p) => p.category === category).slice(0, 3);
