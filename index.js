@@ -5418,6 +5418,13 @@ async function szLivePart(env, key, loader, snapshot) {
   })();
   return SZ_LIVE_PENDING[key];
 }
+function szAgeText(ageSec) {
+  if (ageSec == null) return "age unknown";
+  const n = Math.max(0, Math.round(Number(ageSec) || 0));
+  if (n < 90) return "updated " + n + "s ago";
+  if (n < 5400) return "updated " + Math.round(n / 60) + " min ago";
+  return "updated " + Math.round(n / 3600) + "h ago";
+}
 async function szLiveBoard(env) {
   const snapOf = (key) => readKV(env, key, { at: 0, matches: [] }).catch(() => ({ at: 0, matches: [] }));
   const spec = (k) => (ESPN_SPORTS || []).find((x) => x.key === k);
@@ -5502,9 +5509,14 @@ function szSportRowLabel(sport, raw) {
 async function szSportPage(sport, env) {
   const info = SZ_SPORTS[sport];
   if (!info) return null;
-  const blob = await readKV(env, info[1], { matches: [] });
+  const board = await szLiveBoard(env);
+  const boardKey = sport === "cricket" || sport === "football" ? sport : sport;
+  const boardMatches = sport === "cricket" ? board.cricket : sport === "football" ? board.football : board.espn[boardKey] || [];
+  const boardAge = board.age[boardKey];
+  const boardStale = board.stale[boardKey];
+  const freshLine = '<p>' + (boardStale ? "Saved data, " + szAgeText(boardAge) + " - a provider is not answering right now." : "Live board, " + szAgeText(boardAge) + ".") + "</p>";
   const szHorizon = Date.now() + 7 * 864e5;
-  const matches = (Array.isArray(blob.matches) ? blob.matches : []).filter((m) => !(m && m.status === "upcoming" && m.start && Date.parse(m.start) > szHorizon));
+  const matches = (Array.isArray(boardMatches) ? boardMatches : []).filter((m) => !(m && m.status === "upcoming" && m.start && Date.parse(m.start) > szHorizon));
   const title = info[0] + " Live Scores, Fixtures & Results - ScoreZaap";
   const desc = "Follow " + info[0] + " live scores, fixtures, results and sports news on ScoreZaap. " + { cricket: "Read scorecards, overs and run rates.", football: "Follow goals, match status and football results.", nba: "Read NBA scores, periods and overtime.", mlb: "Follow MLB scores and baseball results.", nhl: "Follow NHL scores and hockey results.", tennis: "Read tennis scores, sets and tie-breaks.", f1: "Follow Formula 1 results and race timing." }[sport];
   const url = "https://scorezaap.tech/sports/" + sport;
@@ -5526,7 +5538,8 @@ async function szSportPage(sport, env) {
   const latest = SZ_NEWS_POSTS.filter((p) => p.category === category).slice(0, 3);
   const newsLinks = latest.length ? '<section class="related"><h2>Latest ' + info[0] + ' news</h2><div class="bloggrid">' + latest.map(szNewsCard).join("") + "</div></section>" : "";
   const guides = SZ_BLOG_POSTS.filter((p) => p.category === category).slice(0, 3);
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title + '</title><meta name="description" content="' + desc + '"><link rel="canonical" href="' + url + '"><meta property="og:title" content="' + title + '"><meta property="og:description" content="' + desc + '"><meta property="og:url" content="' + url + '"><meta name="twitter:card" content="summary"><style>' + SZ_BLOG_CSS + "</style>" + szBlogLd({ "@context": "https://schema.org", "@type": "CollectionPage", name: title, url, description: desc }) + '</head><body><main class="blogwrap">' + szBlogNav("sports") + '<section class="hero"><div class="eyebrow">' + info[0] + "</div><h1>" + info[0] + ' scores</h1><p>Fixtures, match status and results in one view. The list below is a snapshot; use the live view for automatic updates.</p><a class="readlink" href="/?tab=' + sport + '">Open live ' + info[0] + " scores &#8594;</a></section><section><h2>Matches</h2>" + (lists ? '<ul style="list-style:none;padding:0">' + lists + "</ul>" : "<p>No matches are available in this snapshot. Check the live view or return later.</p>") + "</section><section><h2>Latest results</h2>" + (resultList ? '<ul style="list-style:none;padding:0">' + resultList + "</ul>" : "<p>No finished matches in the saved snapshot right now.</p>") + '</section><section class="related"><h2>Explore every sport</h2><p>' + Object.entries(SZ_SPORTS).map(([k, v]) => '<a href="/sports/' + k + '" style="display:inline-block;margin:8px 18px 8px 0">' + v[0] + "</a>").join("") + "</p></section>" + (guides.length ? '<section class="related"><h2>Understand the score</h2><div class="bloggrid">' + guides.map(szBlogCard).join("") + "</div></section>" : "") + newsLinks + "</main></body></html>";
+  const body = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + title + '</title><meta name="description" content="' + desc + '"><link rel="canonical" href="' + url + '"><meta property="og:title" content="' + title + '"><meta property="og:description" content="' + desc + '"><meta property="og:url" content="' + url + '"><meta name="twitter:card" content="summary"><style>' + SZ_BLOG_CSS + "</style>" + szBlogLd({ "@context": "https://schema.org", "@type": "CollectionPage", name: title, url, description: desc }) + '</head><body><main class="blogwrap">' + szBlogNav("sports") + '<section class="hero"><div class="eyebrow">' + info[0] + "</div><h1>" + info[0] + ' scores</h1><p>Fixtures, match status and results in one view.</p>' + freshLine + '<a class="readlink" href="/?tab=' + sport + '">Open live ' + info[0] + " scores &#8594;</a></section><section><h2>Matches</h2>" + (lists ? '<ul style="list-style:none;padding:0">' + lists + "</ul>" : "<p>No matches are available in this snapshot. Check the live view or return later.</p>") + "</section><section><h2>Latest results</h2>" + (resultList ? '<ul style="list-style:none;padding:0">' + resultList + "</ul>" : "<p>No finished matches in the saved snapshot right now.</p>") + '</section><section class="related"><h2>Explore every sport</h2><p>' + Object.entries(SZ_SPORTS).map(([k, v]) => '<a href="/sports/' + k + '" style="display:inline-block;margin:8px 18px 8px 0">' + v[0] + "</a>").join("") + "</p></section>" + (guides.length ? '<section class="related"><h2>Understand the score</h2><div class="bloggrid">' + guides.map(szBlogCard).join("") + "</div></section>" : "") + newsLinks + "</main></body></html>";
+  return body;
 }
 __name(szSportPage, "szSportPage");
 __name2(szSportPage, "szSportPage");
@@ -5660,11 +5673,17 @@ function szAuditCards(rows) {
 }
 __name(szAuditCards, "szAuditCards");
 async function szAuditSchedule(env, path) {
-  const [c, f] = await Promise.all([szAuditRead(env, "cricket", { matches: [] }), szAuditRead(env, "football", { matches: [] })]);
+  const board = await szLiveBoard(env);
+  const c = { matches: board.cricket };
+  const f = { matches: board.football };
+  const ages = [board.age.cricket, board.age.football].filter((x) => x != null);
+  const worstAge = ages.length ? Math.max.apply(null, ages) : null;
+  const anyStale = board.stale.cricket || board.stale.football;
+  const freshLine = anyStale ? "Saved data, " + szAgeText(worstAge) + " - a provider is not answering right now." : "Live board, " + szAgeText(worstAge) + ".";
   const rows = [...(c.matches || []).map((m) => ({ ...m, sport: "cricket" })), ...(f.matches || []).map((m) => ({ ...m, sport: "football" }))];
   const archive = path === "/archives";
   const chosen = rows.filter((m) => archive ? m.status === "finished" : m.status !== "finished").sort((a, b) => archive ? Date.parse(b.start || 0) - Date.parse(a.start || 0) : Date.parse(a.start || 0) - Date.parse(b.start || 0));
-  const h = '<section aria-label="' + (archive ? "Results" : "Fixtures") + '"><h1>' + (archive ? "Archives" : "Schedule") + "</h1><p>" + (archive ? "Recent cricket and football results" : "Upcoming fixtures and matches in progress") + '. This is the latest saved feed snapshot, not a guarantee of a live result. Times below are in IST.</p><p><a href="/schedule">Fixtures</a> \xB7 <a href="/archives">Results</a> \xB7 <a href="/blog/follow-live-scores-with-context">Read scores with context</a></p>' + (chosen.length ? szAuditCards(chosen) : '<p>No saved fixtures are available right now. <a href="/">Open live scores</a> or try again later.</p>') + "</section>";
+  const h = '<section aria-label="' + (archive ? "Results" : "Fixtures") + '"><h1>' + (archive ? "Archives" : "Schedule") + "</h1><p>" + (archive ? "Recent cricket and football results" : "Upcoming fixtures and matches in progress") + '. Times below are in IST.</p><p>' + freshLine + '</p><p><a href="/schedule">Fixtures</a> \xB7 <a href="/archives">Results</a> \xB7 <a href="/blog/follow-live-scores-with-context">Read scores with context</a></p>' + (chosen.length ? szAuditCards(chosen) : '<p>No saved fixtures are available right now. <a href="/">Open live scores</a> or try again later.</p>') + "</section>";
   return SCHED_PAGE.replace('<div id="app"><div class="skel"></div><div class="skel"></div></div>', '<div id="app"><div style="grid-column:1/-1">' + h + "</div></div>");
 }
 __name(szAuditSchedule, "szAuditSchedule");
