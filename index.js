@@ -1344,6 +1344,33 @@ async function szFdFetch(env, url, options, opts) {
   }
   return response;
 }
+function szFootballMatchState(status) {
+  const s = String(status || "").toUpperCase();
+  // AWARDED means the result was decided without the match being played out.
+  if (s === "FINISHED" || s === "AWARDED") return "finished";
+  // SUSPENDED is play stopped mid-match, not a fixture still to come.
+  if (s === "IN_PLAY" || s === "PAUSED" || s === "SUSPENDED" || s === "LIVE") return "live";
+  return "upcoming";
+}
+function szFootballStatusText(status) {
+  const s = String(status || "");
+  if (s === "PAUSED") return "Half-time";
+  if (s === "SUSPENDED") return "Suspended";
+  return s.replace(/_/g, " ");
+}
+// ESPN's scoreboard says pre/in/post plus a description. A post game that was
+// suspended or abandoned is not a finished one, and a postponed game is not
+// upcoming-with-a-score; both used to fall through to the wrong side.
+function szEspnStatusState(st) {
+  const s = st || {};
+  const state = String(s.state || "").toLowerCase();
+  const desc = String(s.description || s.detail || s.shortDetail || "");
+  if (s.completed) return "finished";
+  if (/postpon|cancel/i.test(desc)) return "upcoming";
+  if (state === "in") return "live";
+  if (state === "post") return /suspend|delay|abandon|interrupt|rain|weather|stoppage/i.test(desc) ? "live" : "finished";
+  return "upcoming";
+}
 async function fetchFootball(env, stats, prev) {
   stats = stats || {};
   const df = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
@@ -1397,8 +1424,8 @@ async function fetchFootball(env, stats, prev) {
           title: `${m.homeTeam?.name} vs ${m.awayTeam?.name}`,
           home: { name: m.homeTeam?.name, short: m.homeTeam?.tla || m.homeTeam?.shortName, logo: m.homeTeam?.crest },
           away: { name: m.awayTeam?.name, short: m.awayTeam?.tla || m.awayTeam?.shortName, logo: m.awayTeam?.crest },
-          status: m.status === "IN_PLAY" || m.status === "PAUSED" ? "live" : m.status === "FINISHED" ? "finished" : "upcoming",
-          statusText: m.status === "PAUSED" ? "Half-time" : m.status.replace(/_/g, " "),
+          status: szFootballMatchState(m.status),
+          statusText: szFootballStatusText(m.status),
           scores: ft.home !== null && ft.home !== void 0 ? [{ inning: "", value: `${ft.home} - ${ft.away}` }] : [],
           venue: m.venue,
           start: m.utcDate,
@@ -1449,7 +1476,7 @@ function espnEventToMatch(sport, leagueLabel, icon, e, extraLeague) {
   const home = comps.find((x) => x.homeAway === "home") || comps[0] || {};
   const away = comps.find((x) => x.homeAway === "away") || comps[1] || {};
   const st = c.status?.type || {};
-  const status = st.completed ? "finished" : st.state === "in" ? "live" : "upcoming";
+  const status = szEspnStatusState(st);
   const t = /* @__PURE__ */ __name22222222((x) => x.team || {}, "t");
   return {
     id: `${leagueLabel}:${e.id}`,
@@ -1499,7 +1526,7 @@ function espnTennisToMatches(label, d) {
           title: `${nm(comps[0])} vs ${nm(comps[1])}`,
           home: { name: nm(comps[0]), short: short(comps[0]) },
           away: { name: nm(comps[1]), short: short(comps[1]) },
-          status: st.completed ? "finished" : st.state === "in" ? "live" : "upcoming",
+          status: szEspnStatusState(st),
           statusText: (c.round?.displayName ? c.round.displayName + " \xB7 " : "") + (st.shortDetail || ""),
           scores: comps[0].linescores ? [{ inning: e.shortName || e.name, value: `${sets[0] || ""} | ${sets[1] || ""}` }] : [],
           venue: c.venue?.fullName || e.name,
@@ -6191,8 +6218,8 @@ var index_default = {
               title: `${m.homeTeam?.name} vs ${m.awayTeam?.name}`,
               home: { name: m.homeTeam?.name, short: m.homeTeam?.tla, logo: m.homeTeam?.crest },
               away: { name: m.awayTeam?.name, short: m.awayTeam?.tla, logo: m.awayTeam?.crest },
-              status: m.status === "IN_PLAY" || m.status === "PAUSED" ? "live" : m.status === "FINISHED" ? "finished" : "upcoming",
-              statusText: m.status === "PAUSED" ? "Half-time" : m.status.replace(/_/g, " "),
+              status: szFootballMatchState(m.status),
+              statusText: szFootballStatusText(m.status),
               scores: ft.home !== null && ft.home !== void 0 ? [{ inning: "", value: `${ft.home} - ${ft.away}` }] : [],
               start: m.utcDate,
               matchday: m.matchday
