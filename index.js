@@ -5386,24 +5386,32 @@ async function szLivePart(env, key, loader, snapshot) {
   SZ_LIVE_PENDING[key] = (async () => {
     try {
       const kv = env.SPORTS_KV;
-      const kvKey = "live_gate_" + key;
-      let lastFetch = 0;
-      try { lastFetch = Number(await kv.get(kvKey)) || 0; } catch (e) {
+      const kvKey = "live_part_" + key;
+      let shared = null;
+      try { shared = await kv.get(kvKey, "json"); } catch (e) {
       }
-      if (now - lastFetch >= gate) {
-        try { await kv.put(kvKey, String(now), { expirationTtl: 300 }); } catch (e) {
-        }
-        const fresh = await loader().catch(() => null);
-        if (Array.isArray(fresh)) {
-          const part = { matches: fresh, at: Date.now(), live: true };
-          SZ_LIVE_PARTS[key] = part;
-          return part;
-        }
+      // A part another isolate or the previous deployment fetched inside the
+      // gate window is fresh enough; reusing it is what keeps one upstream call
+      // per sport per window no matter how many visitors arrive.
+      if (shared && Array.isArray(shared.matches) && shared.at && now - shared.at < gate) {
+        const part = { matches: shared.matches, at: shared.at, live: true };
+        SZ_LIVE_PARTS[key] = part;
+        return part;
       }
-      const snap = snapshot && Array.isArray(snapshot.matches) ? snapshot : { matches: [], at: 0 };
-      const part = { matches: snap.matches, at: Number(snap.at) || 0, live: false };
-      if (!cur || part.at >= cur.at) SZ_LIVE_PARTS[key] = part;
-      return SZ_LIVE_PARTS[key];
+      const fresh = await loader().catch(() => null);
+      if (Array.isArray(fresh)) {
+        const part = { matches: fresh, at: Date.now(), live: true };
+        SZ_LIVE_PARTS[key] = part;
+        try { await kv.put(kvKey, JSON.stringify({ matches: fresh, at: part.at }), { expirationTtl: 600 }); } catch (e) {
+        }
+        return part;
+      }
+      // The provider pushed back. Serve the newest thing we have and say how old
+      // it is; the caller marks the part stale so pages can label it.
+      const fallback = shared && Array.isArray(shared.matches) && shared.matches.length ? shared : snapshot && Array.isArray(snapshot.matches) ? snapshot : { matches: [], at: 0 };
+      const part = { matches: fallback.matches || [], at: Number(fallback.at) || 0, live: false };
+      SZ_LIVE_PARTS[key] = part;
+      return part;
     } finally {
       SZ_LIVE_PENDING[key] = null;
     }
