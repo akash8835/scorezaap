@@ -5567,10 +5567,22 @@ async function szSportPage(sport, env) {
     const href = "/match/" + sport + "/" + encodeURIComponent(m.id);
     // A visitor needs the score and the kick-off time, not the provider's raw
     // status code: this page used to print "TIMED" with nothing else.
-    const score = Array.isArray(m.scores) && m.scores.length ? m.scores.map((s) => ((s.inning ? s.inning + " " : "") + (s.value || "")).trim()).filter(Boolean).join(", ") : "";
+    let score = Array.isArray(m.scores) && m.scores.length ? m.scores.map((s) => ((s.inning ? s.inning + " " : "") + (s.value || "")).trim()).filter(Boolean).join(", ") : "";
+    // A tennis row printed "2 | 1" with nothing saying whose sets those are.
+    if (sport === "tennis" && Array.isArray(m.scores) && m.scores[0]) {
+      const setPair = /^(\d+)\s*\|\s*(\d+)$/.exec(String(m.scores[0].value || "").trim());
+      if (setPair) {
+        const hn = (m.home && (m.home.short || m.home.name)) || "Player 1";
+        const an = (m.away && (m.away.short || m.away.name)) || "Player 2";
+        score = hn + " " + setPair[1] + " - " + setPair[2] + " " + an;
+      }
+    }
     const raw = String(m.statusText || m.status || "");
-    const label = szSportRowLabel(sport, raw);
     const when = m.status === "upcoming" && m.start ? szMatchDateTime(m.start) : "";
+    // The provider stamps its own zone into the status ("2/19 - 1:05 PM EST").
+    // Once the row carries an IST start time, that second clock is just noise.
+    let label = szSportRowLabel(sport, raw);
+    if (when) label = label.split(" \xB7 ").filter((part) => !/^\d{1,2}\/\d{1,2}\s*-\s*\d{1,2}:\d{2}\s*(AM|PM)/i.test(part.trim())).join(" \xB7 ");
     const bits = [score, when ? (when + " IST") : "", label].filter(Boolean).join(" \u00B7 ");
     return '<li style="padding:14px 0;border-bottom:1px solid var(--line)"><a href="' + href + '">' + szBlogEsc(names) + '</a><br><span style="color:var(--dim)">' + szBlogEsc(bits) + "</span></li>";
   }).join("");
