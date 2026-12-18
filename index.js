@@ -5402,48 +5402,64 @@ var SZ_SPORTS = { cricket: ["Cricket", "cricket"], football: ["Football", "footb
 // marked stale, so a page can say "updated 4 min ago" instead of implying live.
 var SZ_LIVE_GATES = { cricket: 60e3, football: 120e3, espn: 60e3 };
 var SZ_LIVE_PARTS = {};
-var SZ_LIVE_PENDING = {};
+// A fetch in flight is never shared between requests. A promise created inside
+// one request cannot settle once that request ends, and awaiting it from a
+// later request throws, so one slow upstream call used to turn every following
+// request in that isolate into a 1101. The marker below only records that a
+// fetch started: a request that arrives mid-fetch serves the last good part
+// with its real age and a stale flag instead of waiting on another request's
+// promise. One upstream call per part per gate window still holds.
+var SZ_LIVE_TRY = {};
 function szLiveGate(key) { return SZ_LIVE_GATES[key] || 60e3; }
+function szLiveLastGood(cur, snapshot) {
+  if (cur && Array.isArray(cur.matches) && cur.matches.length) return { matches: cur.matches, at: Number(cur.at) || 0, live: false };
+  if (snapshot && Array.isArray(snapshot.matches) && snapshot.matches.length) return { matches: snapshot.matches, at: Number(snapshot.at) || 0, live: false };
+  return { matches: [], at: 0, live: false };
+}
 async function szLivePart(env, key, loader, snapshot) {
   const gate = szLiveGate(key);
   const now = Date.now();
   const cur = SZ_LIVE_PARTS[key];
   if (cur && now - cur.at < gate) return cur;
-  if (SZ_LIVE_PENDING[key]) return SZ_LIVE_PENDING[key];
-  SZ_LIVE_PENDING[key] = (async () => {
-    try {
-      const kv = env.SPORTS_KV;
-      const kvKey = "live_part_" + key;
-      let shared = null;
-      try { shared = await kv.get(kvKey, "json"); } catch (e) {
-      }
-      // A part another isolate or the previous deployment fetched inside the
-      // gate window is fresh enough; reusing it is what keeps one upstream call
-      // per sport per window no matter how many visitors arrive.
-      if (shared && Array.isArray(shared.matches) && shared.at && now - shared.at < gate) {
-        const part = { matches: shared.matches, at: shared.at, live: true };
-        SZ_LIVE_PARTS[key] = part;
-        return part;
-      }
-      const fresh = await loader().catch(() => null);
-      if (Array.isArray(fresh)) {
-        const part = { matches: fresh, at: Date.now(), live: true };
-        SZ_LIVE_PARTS[key] = part;
-        try { await kv.put(kvKey, JSON.stringify({ matches: fresh, at: part.at }), { expirationTtl: 600 }); } catch (e) {
-        }
-        return part;
-      }
-      // The provider pushed back. Serve the newest thing we have and say how old
-      // it is; the caller marks the part stale so pages can label it.
-      const fallback = shared && Array.isArray(shared.matches) && shared.matches.length ? shared : snapshot && Array.isArray(snapshot.matches) ? snapshot : { matches: [], at: 0 };
-      const part = { matches: fallback.matches || [], at: Number(fallback.at) || 0, live: false };
-      SZ_LIVE_PARTS[key] = part;
-      return part;
-    } finally {
-      SZ_LIVE_PENDING[key] = null;
+  // Another request in this isolate is fetching right now. Serving the last
+  // good part beats awaiting a promise that belongs to that other request.
+  if (SZ_LIVE_TRY[key] && now - SZ_LIVE_TRY[key] < gate) {
+    const lastGood = szLiveLastGood(cur, snapshot);
+    if (lastGood.matches.length) return lastGood;
+    // Nothing cached yet (a cold isolate with two visitors at once). Give the
+    // fetch already running here a moment to land instead of calling upstream
+    // a second time.
+    await new Promise((r) => setTimeout(r, 1200));
+    return SZ_LIVE_PARTS[key] || szLiveLastGood(SZ_LIVE_PARTS[key], snapshot);
+  }
+  SZ_LIVE_TRY[key] = now;
+  const kv = env.SPORTS_KV;
+  const kvKey = "live_part_" + key;
+  let shared = null;
+  try { shared = await kv.get(kvKey, "json"); } catch (e) {
+  }
+  // A part another isolate or the previous deployment fetched inside the gate
+  // window is fresh enough; reusing it is what keeps one upstream call per
+  // sport per window no matter how many visitors arrive.
+  if (shared && Array.isArray(shared.matches) && shared.at && now - shared.at < gate) {
+    const part = { matches: shared.matches, at: shared.at, live: true };
+    SZ_LIVE_PARTS[key] = part;
+    return part;
+  }
+  const fresh = await Promise.resolve().then(() => loader()).catch(() => null);
+  if (Array.isArray(fresh)) {
+    const part = { matches: fresh, at: Date.now(), live: true };
+    SZ_LIVE_PARTS[key] = part;
+    try { await kv.put(kvKey, JSON.stringify({ matches: fresh, at: part.at }), { expirationTtl: 600 }); } catch (e) {
     }
-  })();
-  return SZ_LIVE_PENDING[key];
+    return part;
+  }
+  // The provider pushed back. Serve the newest thing we have and say how old it
+  // is; the caller marks the part stale so pages can label it.
+  const fallback = shared && Array.isArray(shared.matches) && shared.matches.length ? shared : snapshot && Array.isArray(snapshot.matches) ? snapshot : { matches: [], at: 0 };
+  const part = { matches: fallback.matches || [], at: Number(fallback.at) || 0, live: false };
+  SZ_LIVE_PARTS[key] = part;
+  return part;
 }
 function szAgeText(ageSec) {
   if (ageSec == null) return "age unknown";
