@@ -5573,8 +5573,8 @@ async function szSportPage(sport, env) {
       // Either a single set ("2 | 1") or the games line for each set ("6 6 | 3 1").
       const setPair = /^([\d ]+?)\s*\|\s*([\d ]+?)$/.exec(String(m.scores[0].value || "").trim());
       if (setPair && /\d/.test(setPair[1]) && /\d/.test(setPair[2])) {
-        const hn = (m.home && (m.home.short || m.home.name)) || "Player 1";
-        const an = (m.away && (m.away.short || m.away.name)) || "Player 2";
+        const hn = (m.home && (m.home.name || m.home.short)) || "Player 1";
+        const an = (m.away && (m.away.name || m.away.short)) || "Player 2";
         score = hn + " " + setPair[1].trim() + " - " + setPair[2].trim() + " " + an;
       }
     }
