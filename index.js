@@ -1383,6 +1383,102 @@ function szEspnStatusState(st) {
 }
 async function fetchFootball(env, stats, prev) {
   stats = stats || {};
+// Two free feeds carry the same fixture under different ids and different
+// spellings: football-data says "FC Bayern München vs SV Werder Bremen", ESPN
+// says "Werder Bremen at Bayern Munich". Matching ids alone therefore put the
+// same match on the board twice - visible as two cards for one kickoff. Compare
+// the team names instead, and only merge rows from different feeds whose
+// kickoff times sit within twenty minutes of each other.
+function szFootNameText(name) {
+  return String(name || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\b(fc|sc|ac|cf|afc|club|calcio|ss|sv|vfl|vfb|fk|nk|bk|if|ik|sk|cs|as|us|af)\b/g, " ").replace(/[0-9]+/g, " ").replace(/[^a-z ]/g, " ").replace(/\s+/g, " ").trim();
+}
+function szFootLev(a, b) {
+  if (a === b) return 0;
+  const m = a.length;
+  const n = b.length;
+  if (!m || !n) return Math.max(m, n);
+  let prev = [];
+  for (let j = 0; j <= n; j++) prev[j] = j;
+  for (let i = 1; i <= m; i++) {
+    const cur = [i];
+    for (let j = 1; j <= n; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    prev = cur;
+  }
+  return prev[n];
+}
+function szFootWordSame(a, b) {
+  if (a === b) return true;
+  const long = Math.max(a.length, b.length);
+  if (long < 4) return false;
+  // Spelling drift only: Munchen/Munich clears this, United against City does not.
+  return 1 - szFootLev(a, b) / long >= 0.55;
+}
+function szFootSameTeam(a, b) {
+  const ta = szFootNameText(a);
+  const tb = szFootNameText(b);
+  if (!ta || !tb) return false;
+  if (ta === tb) return true;
+  const sa = ta.split(" ").filter((w) => w.length > 2);
+  const sb = tb.split(" ").filter((w) => w.length > 2);
+  if (!sa.length || !sb.length) return 1 - szFootLev(ta.replace(/ /g, ""), tb.replace(/ /g, "")) / Math.max(ta.length, tb.length) >= 0.7;
+  // Every word of the shorter name has to be explained by a word of the longer
+  // one: "FC Bayern Munchen" against "Bayern Munich" passes, "Manchester
+  // United" against "Manchester City" does not.
+  const shorter = sa.length <= sb.length ? sa : sb;
+  const longer = sa.length <= sb.length ? sb : sa;
+  for (const w of shorter) {
+    if (!longer.some((x) => szFootWordSame(w, x))) return false;
+  }
+  return true;
+}
+function szFootSourceOf(m) {
+  return String(m && m.id || "").indexOf("soccer/") === 0 ? "espn" : "fd";
+}
+function szFootSameFixture(a, b) {
+  if (!a || !b || szFootSourceOf(a) === szFootSourceOf(b)) return false;
+  const ta = Date.parse(a.start);
+  const tb = Date.parse(b.start);
+  if (!isFinite(ta) || !isFinite(tb) || Math.abs(ta - tb) > 20 * 60e3) return false;
+  const ah = a.home && a.home.name;
+  const aa = a.away && a.away.name;
+  const bh = b.home && b.home.name;
+  const ba = b.away && b.away.name;
+  return szFootSameTeam(ah, bh) && szFootSameTeam(aa, ba) || szFootSameTeam(ah, ba) && szFootSameTeam(aa, bh);
+}
+function szFootDropCrossSourceDupes(rows) {
+  const rank = { live: 0, upcoming: 1, finished: 2 };
+  const rankOf = (m) => rank[m && m.status] != null ? rank[m.status] : 3;
+  const kept = [];
+  const byDay = {};
+  for (const m of rows || []) {
+    if (!m) continue;
+    const day = String(m.start || "").slice(0, 10);
+    const bucket = byDay[day] || (byDay[day] = []);
+    let dupOf = null;
+    for (const k of bucket) {
+      if (szFootSameFixture(k, m)) {
+        dupOf = k;
+        break;
+      }
+    }
+    if (!dupOf) {
+      bucket.push(m);
+      kept.push(m);
+      continue;
+    }
+    // Keep the row that is further along: a live reading beats the other feed's
+    // stale upcoming one.
+    if (rankOf(m) < rankOf(dupOf)) {
+      const i = kept.indexOf(dupOf);
+      if (i >= 0) kept[i] = m;
+      const j = bucket.indexOf(dupOf);
+      if (j >= 0) bucket[j] = m;
+    }
+  }
+  return kept;
+}
   const df = new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10);
   const dt2 = new Date(Date.now() + 8 * 864e5).toISOString().slice(0, 10);
   const h2 = { "X-Auth-Token": env.FOOTBALL_DATA_KEY };
@@ -1497,7 +1593,7 @@ async function fetchFootball(env, stats, prev) {
   if (!out.length) throw new Error("football-data empty across competitions");
   await szFootballReconcile(out, stats);
   const rank = { live: 0, upcoming: 1, finished: 2 };
-  const sorted = out.sort((a, b) => rank[a.status] - rank[b.status] || (a.status === "finished" ? new Date(b.start) - new Date(a.start) : new Date(a.start) - new Date(b.start)));
+  const sorted = szFootDropCrossSourceDupes(out).sort((a, b) => rank[a.status] - rank[b.status] || (a.status === "finished" ? new Date(b.start) - new Date(a.start) : new Date(a.start) - new Date(b.start)));
   // Three days of every league is a lot of rows; the page needs the live and
   // upcoming ones plus a decent run of recent results, not the whole board.
   const liveRows = sorted.filter((m) => m.status === "live");
