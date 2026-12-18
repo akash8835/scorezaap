@@ -10,10 +10,14 @@ assert(start>0&&end>start,'fetchFootball must be extractable');
 const fullTime=(id,name,home,away,hs,as)=>({id,name,date:'2026-12-16T19:30Z',competitions:[{status:{type:{state:'post',completed:true,description:'Full Time',detail:'FT',shortDetail:'FT'}},venue:{fullName:'Selhurst Park'},competitors:[{homeAway:'home',score:String(hs),winner:hs>as,team:{displayName:home,abbreviation:home.slice(0,3),logo:'x'}},{homeAway:'away',score:String(as),winner:as>hs,team:{displayName:away,abbreviation:away.slice(0,3),logo:'y'}}]}]});
 const timed={id:99,homeTeam:{name:'A',tla:'A'},awayTeam:{name:'B',tla:'B'},score:{},status:'TIMED',competition:{code:'PL',name:'Premier League'},utcDate:'2026-12-19T15:00:00Z'};
 
+// The all-leagues board is asked for yesterday, today and tomorrow relative to
+// the day the code runs, so build the mock keys the same way instead of pinning
+// one calendar date that goes stale overnight.
+const dayKey=(offset)=>new Date(Date.now()+offset*864e5).toISOString().slice(0,10).replace(/-/g,'');
 const boards={
-  'soccer/all/scoreboard?dates=20261216':{events:[fullTime('401932163','Sunderland at Crystal Palace','Crystal Palace','Sunderland',1,0)]},
-  'soccer/all/scoreboard?dates=20261217':{events:[]},
-  'soccer/all/scoreboard?dates=20261215':{events:[]},
+  ['soccer/all/scoreboard?dates='+dayKey(-1)]:{events:[fullTime('401932163','Sunderland at Crystal Palace','Crystal Palace','Sunderland',1,0)]},
+  ['soccer/all/scoreboard?dates='+dayKey(0)]:{events:[]},
+  ['soccer/all/scoreboard?dates='+dayKey(1)]:{events:[]},
   'soccer/uefa.nations/scoreboard':{events:[fullTime('401932163','Sunderland at Crystal Palace','Crystal Palace','Sunderland',1,0)]}
 };
 const fd={matches:[timed]};
@@ -39,6 +43,6 @@ vm.runInContext([source.slice(helpers,source.indexOf('function espnEventToMatch(
   assert.ok(/1\s*-\s*0/.test(fin[0].scores[0].value),'the result carries its score');
   assert.equal(fin[0].statusText,'FT','the status text is the provider wording');
   assert.ok(out.some((m)=>m.status==='upcoming'&&m.id==='99'),'a timed fixture still lands');
-  assert.ok(seen.some((u)=>String(u).includes('soccer/all/scoreboard?dates=20261216')),'the dated all-leagues board is requested');
+  assert.ok(seen.some((u)=>String(u).includes('soccer/all/scoreboard?dates='+dayKey(-1))),'the dated all-leagues board is requested');
   console.log('football results merge: 6 cases passed');
 })().catch((e)=>{console.error(e);process.exit(1);});
