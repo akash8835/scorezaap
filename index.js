@@ -5495,6 +5495,21 @@ async function szLiveBoard(env) {
     }
     const rank2 = { live: 0, upcoming: 1, finished: 2 };
     merged.sort((a, b) => (rank2[a.status] != null ? rank2[a.status] : 1) - (rank2[b.status] != null ? rank2[b.status] : 1) || (a.status === "finished" ? String(b.start || "").localeCompare(String(a.start || "")) : String(a.start || "").localeCompare(String(b.start || ""))));
+    // The list endpoint trails the scorecard by a few minutes, so a live card
+    // could read 369/9 while the match page already had 380/9. Read the live
+    // scorecards here, once per gate window, so the shared board is exact.
+    const cua = { "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.0 Mobile/15E148 Safari/604.1", "Accept": "application/json" };
+    const liveRows = merged.filter((m) => m.status === "live" && String(m.id).indexOf("cbz_") === 0).slice(0, 8);
+    await Promise.all(liveRows.map(async (m) => {
+      try {
+        const d = await szFastJson("https://m.cricbuzz.com/api/mcenter/scorecard/" + String(m.id).slice(4), cua, 3, 2500);
+        const mini = d ? cbzMiniScorecard(d) : null;
+        if (!mini || !Array.isArray(mini.innings) || !mini.innings.length) return;
+        if (szOlderCricketInnings(mini.innings, szListCricketInnings(m), m.matchType)) return;
+        applyMiniScore(m, mini);
+      } catch (e) {
+      }
+    }));
     return merged.length ? merged.slice(0, 60) : null;
   };
   const [c, f, nba, mlb, nhl, ten, f1] = await Promise.all([
