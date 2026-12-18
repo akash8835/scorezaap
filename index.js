@@ -5570,11 +5570,12 @@ async function szSportPage(sport, env) {
     let score = Array.isArray(m.scores) && m.scores.length ? m.scores.map((s) => ((s.inning ? s.inning + " " : "") + (s.value || "")).trim()).filter(Boolean).join(", ") : "";
     // A tennis row printed "2 | 1" with nothing saying whose sets those are.
     if (sport === "tennis" && Array.isArray(m.scores) && m.scores[0]) {
-      const setPair = /^(\d+)\s*\|\s*(\d+)$/.exec(String(m.scores[0].value || "").trim());
-      if (setPair) {
+      // Either a single set ("2 | 1") or the games line for each set ("6 6 | 3 1").
+      const setPair = /^([\d ]+?)\s*\|\s*([\d ]+?)$/.exec(String(m.scores[0].value || "").trim());
+      if (setPair && /\d/.test(setPair[1]) && /\d/.test(setPair[2])) {
         const hn = (m.home && (m.home.short || m.home.name)) || "Player 1";
         const an = (m.away && (m.away.short || m.away.name)) || "Player 2";
-        score = hn + " " + setPair[1] + " - " + setPair[2] + " " + an;
+        score = hn + " " + setPair[1].trim() + " - " + setPair[2].trim() + " " + an;
       }
     }
     const raw = String(m.statusText || m.status || "");
