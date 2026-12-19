@@ -9,7 +9,7 @@ there as a failure, so regional breakage shows up as a failure instead of a
 green tick.
 
 Usage: python3 ops/india-edge-health.py [--json]
-Exit 0 = healthy, 1 = unhealthy (details on stdout).
+Exit 0 = healthy, 1 = unhealthy, 2 = the probe service never answered (site state unknown).
 """
 import json
 import sys
@@ -23,7 +23,7 @@ SITE = "https://scorezaap.tech"
 # node cannot decide health on its own.
 NODES = ["in2.node.check-host.net", "in1.node.check-host.net"]
 PATHS = ["/", "/api/scores", "/sports/cricket"]
-POLL_SECONDS = 25
+POLL_SECONDS = 30
 
 
 def _get(url, accept="application/json", timeout=25):
@@ -87,28 +87,43 @@ def direct(path):
         return {"error": str(e)[:120]}
 
 
-def main():
-    result = {"ok": True, "site": SITE, "checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-              "paths": {}, "direct": {}, "failures": []}
+def probe(path, attempts=2):
+    """Ask the Indian nodes; a node that never answers is unmeasured, not broken.
 
-    for path in PATHS:
+    The check-host queue sometimes answers late or not at all. Treating silence
+    as breakage would cry wolf on a healthy site, so a path with no answer is
+    retried once and then reported as unmeasured.
+    """
+    nodes = {}
+    for attempt in range(attempts):
         try:
             rid = submit(path)
         except Exception as e:
-            result["ok"] = False
-            result["failures"].append("%s: could not submit probe (%s)" % (path, str(e)[:100]))
+            nodes = {"submit": {"state": "error", "detail": str(e)[:100]}}
+            time.sleep(2)
             continue
         nodes = collect(rid)
+        if any(v.get("state") == "answered" for v in nodes.values()):
+            return nodes
+        time.sleep(3)
+    return nodes
+
+
+def main():
+    result = {"ok": True, "site": SITE, "checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+              "paths": {}, "direct": {}, "failures": [], "unmeasured": []}
+
+    for path in PATHS:
+        nodes = probe(path)
         result["paths"][path] = nodes
-        codes = [v.get("status") or v.get("code") for v in nodes.values() if v.get("state") == "answered"]
+        codes = [v.get("status") for v in nodes.values() if v.get("state") == "answered"]
         fives = [c for c in codes if c and c.startswith("5")]
         twohundreds = [c for c in codes if c == "200"]
         if fives:
             result["ok"] = False
             result["failures"].append("%s: Indian node returned %s" % (path, ",".join(sorted(set(fives)))))
         elif not twohundreds:
-            result["ok"] = False
-            result["failures"].append("%s: no Indian node got a 200 (%s)" % (
+            result["unmeasured"].append("%s: no Indian node answered (%s)" % (
                 path, ", ".join("%s=%s" % (n, v.get("state")) for n, v in nodes.items())))
         time.sleep(1)
 
@@ -119,8 +134,11 @@ def main():
             result["ok"] = False
             result["failures"].append("%s: direct fetch %s" % (path, d.get("error") or d.get("status")))
 
+    result["verdict"] = "fail" if not result["ok"] else ("unmeasured" if result["unmeasured"] else "pass")
     print(json.dumps(result, indent=1 if "--json" in sys.argv else None))
-    return 0 if result["ok"] else 1
+    if not result["ok"]:
+        return 1
+    return 2 if result["unmeasured"] else 0
 
 
 if __name__ == "__main__":

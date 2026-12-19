@@ -6356,6 +6356,31 @@ function szAutopilotAdapters(env,ctx) {
     }
   };
 }
+async function szUncaughtFallback(request, env, url, err) {
+  const path = String(url && url.pathname || "/");
+  const colo = request && request.cf && request.cf.colo || "";
+  const message = String(err && err.message || err).slice(0, 200);
+  try {
+    console.log("uncaught request error", path, colo, message);
+  } catch (e) {
+  }
+  try {
+    if (env && env.SPORTS_KV) {
+      const key = "sz_uncaught_v1";
+      const cur = await env.SPORTS_KV.get(key, "json");
+      const now = Date.now();
+      const recent = Array.isArray(cur && cur.recent) ? cur.recent.slice(0, 9) : [];
+      recent.unshift({ at: new Date(now).toISOString(), path: path.slice(0, 80), colo, message: message.slice(0, 140) });
+      await env.SPORTS_KV.put(key, JSON.stringify({ at: now, count: (Number(cur && cur.count) || 0) + 1, recent }), { expirationTtl: 7 * 86400 });
+    }
+  } catch (e) {
+  }
+  if (path.indexOf("/api/") === 0) {
+    return new Response(JSON.stringify({ error: "temporarily unavailable" }), { status: 503, headers: { "Content-Type": "application/json;charset=UTF-8", "Cache-Control": "no-store", "Retry-After": "30" } });
+  }
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Refreshing scores - ScoreZaap</title><meta name="robots" content="noindex"></head><body style="margin:0;font:16px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#f5f6f8;color:#0f172a"><main style="max-width:520px;margin:12vh auto;padding:28px;background:#fff;border:1px solid #e3e6ec;border-radius:18px"><h1 style="margin:0 0 10px;font-size:22px">Refreshing the scores</h1><p style="margin:0 0 16px;color:#475569">This page did not load cleanly. Nothing is lost - reload in a few seconds and the scores will be back.</p><p style="margin:0"><a href="/" style="color:#0f766e;font-weight:600">Back to the scoreboard</a></p></main></body></html>';
+  return new Response(html, { status: 503, headers: { "Content-Type": "text/html;charset=UTF-8", "Cache-Control": "no-store", "Retry-After": "30" } });
+}
 import * as autopilot from "./autopilot.js";
 var index_default = {
   async fetch(request, env, ctx) {
@@ -6363,7 +6388,15 @@ var index_default = {
     const url = new URL(request.url);
     if (url.hostname === "scorezaap.ashwatthama710.workers.dev") return Response.redirect("https://scorezaap.tech" + url.pathname + url.search, 301);
     if (url.protocol === "http:") return Response.redirect("https://" + url.host + url.pathname + url.search, 301);
-    const resp = await this._handle(request, env, ctx, url);
+    let resp;
+    try {
+      resp = await this._handle(request, env, ctx, url);
+    } catch (e) {
+      // A throw used to reach the visitor as a raw Cloudflare 1101 with nothing
+      // recorded on the site, so a region-only failure stayed invisible. Serve a
+      // labelled retry page and leave a trace the health check reads.
+      resp = await szUncaughtFallback(request, env, url, e);
+    }
     const h2 = new Headers(resp.headers);
     h2.set("X-SZ-Storage", SZ_STORE_REV);
     for (const k of Object.keys(SEC_HEADERS)) h2.set(k, SEC_HEADERS[k]);
@@ -6405,9 +6438,12 @@ var index_default = {
       } catch (e) {
       }
       if (boardStale.length) console.warn("live board stale: " + boardStale.map((bk) => bk + " " + boardAges[bk] + "s").join(", "));
+      let uncaught = null;
+      try { uncaught = await env.SPORTS_KV.get("sz_uncaught_v1", "json"); } catch (e) {
+      }
       const fbd = dbgs.football, fbAge = fbd && fbd.at ? Date.now() - Date.parse(fbd.at) : Infinity;
       const fbBad = !fbd || fbd.stage === "error" || !!(fbd.info && fbd.info.failed) || fbAge > 65 * 6e4;
-      return json({ version: SZ_AUTO_VERSION, ...h, cron_debug: dbgs, board_ages: boardAges, board_stale: boardStale, football_ok: !fbBad, state: age > 45 * 6e4 ? "stalled" : h?.errors?.length || fbBad ? "degraded" : "ok", ...age > 45 * 6e4 ? { note: "News job has not completed for 45+ minutes; check for Cloudflare CPU-limit kills" } : {} }, age > 45 * 6e4 ? 503 : 200, { "Cache-Control": "no-store" });
+      return json({ version: SZ_AUTO_VERSION, ...h, cron_debug: dbgs, uncaught: uncaught ? { count: uncaught.count, at: uncaught.at, recent: (uncaught.recent || []).slice(0, 5) } : null, board_ages: boardAges, board_stale: boardStale, football_ok: !fbBad, state: age > 45 * 6e4 ? "stalled" : h?.errors?.length || fbBad ? "degraded" : "ok", ...age > 45 * 6e4 ? { note: "News job has not completed for 45+ minutes; check for Cloudflare CPU-limit kills" } : {} }, age > 45 * 6e4 ? 503 : 200, { "Cache-Control": "no-store" });
     }
     if (path === "/blog/scoreboard-notebook") {
       const page2 = await szNotebookPage(await szAutoGet(env, "notebook"), env);
