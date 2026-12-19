@@ -113,7 +113,10 @@ def main():
     result = {"ok": True, "site": SITE, "checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
               "paths": {}, "direct": {}, "failures": [], "unmeasured": []}
 
-    for path in PATHS:
+    # One path per run, rotating: the free probe service rate-limits quickly, and
+    # a single real Indian answer an hour is worth more than three refusals.
+    hour = time.gmtime().tm_hour % len(PATHS)
+    for path in (PATHS[hour:] + PATHS[:hour])[:1]:
         nodes = probe(path)
         result["paths"][path] = nodes
         codes = [v.get("status") for v in nodes.values() if v.get("state") == "answered"]
