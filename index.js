@@ -7293,7 +7293,7 @@ if (lm2 && lm2.status === "live") {
             status: stt.completed ? "FINISHED" : live2 ? "IN_PLAY" : "TIMED",
             venue: comp0.venue && comp0.venue.fullName || lm3 && lm3.venue || null,
             date: lm3 && lm3.start || comp0.date || null,
-            competition: lm3 && lm3.matchType || null,
+            competition: szCompetitionLabel("football", lm3 && lm3.matchType),
             emblem: null,
             stage: null,
             matchday: null,
@@ -7338,7 +7338,7 @@ if (lm2 && lm2.status === "live") {
               const fin = lmb.status === "finished";
               const fb2 = {
                 title: lmb.title, status: fin ? "FINISHED" : lmb.status === "live" ? "IN_PLAY" : "TIMED", venue: lmb.venue || null, date: lmb.start,
-                competition: lmb.matchType, emblem: null, stage: "", matchday: null, halfTime: null,
+                competition: szCompetitionLabel("football", lmb.matchType), emblem: null, stage: "", matchday: null, halfTime: null,
                 fullTime: lmb.status !== "upcoming" ? sv : null,
                 winner: fin && pr.length === 2 && !pr.some(isNaN) ? (pr[0] > pr[1] ? lmb.home.name : pr[1] > pr[0] ? lmb.away.name : "Draw") : null,
                 home: lmb.home.name, away: lmb.away.name, homeCrest: lmb.home.logo, awayCrest: lmb.away.logo, espnLeague: lmb.espnLeague || null
