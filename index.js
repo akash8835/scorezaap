@@ -2645,6 +2645,16 @@ __name22222(espnSoccerTimeline, "espnSoccerTimeline");
 __name222222(espnSoccerTimeline, "espnSoccerTimeline");
 __name2222222(espnSoccerTimeline, "espnSoccerTimeline");
 __name22222222(espnSoccerTimeline, "espnSoccerTimeline");
+// ESPN's all-leagues board carries no competition name, so a row falls back to
+// the sport's own name and the match page printed "IN_PLAY - Football - Sky
+// Stadium": a competition label that only repeats the sport tells a reader
+// nothing. Keep a real competition, drop the echo.
+function szCompetitionLabel(sport, value) {
+  const v = String(value || "").replace(/\s+/g, " ").trim();
+  if (!v) return "";
+  const generic = { cricket: "cricket", football: "football", tennis: "tennis", nba: "nba basketball", mlb: "mlb baseball", nhl: "nhl hockey", f1: "formula 1" }[sport] || String(sport || "").toLowerCase();
+  return v.toLowerCase() === generic ? "" : v;
+}
 async function espnGenericDetail(env, id) {
   const [leaguePath, eventId] = String(id).split(":");
   if (!leaguePath || !eventId) return null;
@@ -2667,7 +2677,7 @@ async function espnGenericDetail(env, id) {
     status: m.statusText || m.status,
     venue: m.venue,
     date: m.start,
-    competition: m.matchType,
+    competition: szCompetitionLabel(m.sport || specKey, m.matchType),
     sessions: m.sessions || null,
     home: m.home,
     away: m.away,
