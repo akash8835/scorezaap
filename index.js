@@ -1420,8 +1420,9 @@ function szFootSameTeam(a, b) {
   const tb = szFootNameText(b);
   if (!ta || !tb) return false;
   if (ta === tb) return true;
-  const sa = ta.split(" ").filter((w) => w.length > 2);
-  const sb = tb.split(" ").filter((w) => w.length > 2);
+  // Two-letter club names are real names (AZ, PSV), so they count as tokens.
+  const sa = ta.split(" ").filter((w) => w.length > 1);
+  const sb = tb.split(" ").filter((w) => w.length > 1);
   if (!sa.length || !sb.length) return 1 - szFootLev(ta.replace(/ /g, ""), tb.replace(/ /g, "")) / Math.max(ta.length, tb.length) >= 0.7;
   // Every word of the shorter name has to be explained by a word of the longer
   // one: "FC Bayern Munchen" against "Bayern Munich" passes, "Manchester

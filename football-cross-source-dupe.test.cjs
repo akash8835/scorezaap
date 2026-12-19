@@ -90,6 +90,16 @@ const espn = (id, home, away, start, status, score) => ({
   assert.equal(out.length, 3, 'different kickoff times stay separate');
 }
 
+// 5b. A two-letter club name is still a name: AZ Alkmaar and AZ are one club.
+{
+  const rows = [
+    fd(558800, 'SBV Excelsior', 'AZ', '2026-12-19T15:30:00Z', 'live', '0 - 1'),
+    espn(401875511, 'Excelsior', 'AZ Alkmaar', '2026-12-19T15:30Z', 'live', 'EXC 0 - 1 AZ')
+  ];
+  const out = c.szFootDropCrossSourceDupes(rows);
+  assert.equal(out.length, 1, 'Excelsior-AZ must merge, got ' + out.map((m) => m.title).join(' | '));
+}
+
 // 6. Diacritics and club words do not block a merge.
 {
   assert.ok(c.szFootSameTeam('FC Bayern M\u00fcnchen', 'Bayern Munich'));
