@@ -2317,7 +2317,14 @@ async function cbzFetch(env, path) {
     await env.SPORTS_KV.put(mk2, JSON.stringify(n + 1));
   } catch (e) {
   }
-  return r.json();
+  try {
+    return await r.json();
+  } catch (e) {
+    // A provider hiccup can send an empty or cut-off body. Unparseable is "no
+    // data", not a crash: this threw "Unexpected end of JSON input" out of
+    // /api/player and turned one visitor's page into a 503.
+    return null;
+  }
 }
 __name(cbzFetch, "cbzFetch");
 __name2(cbzFetch, "cbzFetch");
