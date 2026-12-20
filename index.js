@@ -2642,7 +2642,7 @@ async function espnSoccerTimeline(env, detail) {
     stats = homeStats.map((st) => ({ label: st.label || st.name, home: st.displayValue, away: awayMap[st.name || st.label] != null ? awayMap[st.name || st.label] : "-" })).filter((r) => r.label && !/passes|accurate/i.test(r.label)).slice(0, 14);
     if (!stats.length) stats = null;
   }
-  return { timeline, commentary, espnId: ev.id, stats };
+  return { timeline, commentary, espnId: ev.id, stats, espnScore: szEspnFootballScore(sum) };
 }
 __name(espnSoccerTimeline, "espnSoccerTimeline");
 __name2(espnSoccerTimeline, "espnSoccerTimeline");
@@ -2662,6 +2662,36 @@ function szCompetitionLabel(sport, value) {
   if (!v) return "";
   const generic = { cricket: "cricket", football: "football", tennis: "tennis", nba: "nba basketball", mlb: "mlb baseball", nhl: "nhl hockey", f1: "formula 1" }[sport] || String(sport || "").toLowerCase();
   return v.toLowerCase() === generic ? "" : v;
+}
+// The provider's own match feed (football-data) trails its scoreboard by minutes
+// on live games, so a detail page built from it printed a score the board had
+// already corrected: Sunderland v Crystal Palace read 1-2 on the match page while
+// the board and ESPN both said 2-2. Read the score from the same ESPN summary the
+// board uses, and only ever while the match is in play, so a settled result is
+// never overwritten by a lagging feed.
+function szEspnFootballScore(sum) {
+  const hc = (sum && sum.header && sum.header.competitions || [])[0] || {};
+  const comps = hc.competitors || [];
+  const h = comps.find((c) => c.homeAway === "home");
+  const a = comps.find((c) => c.homeAway === "away");
+  if (!h || !a) return null;
+  if (String(h.score == null ? "" : h.score).trim() === "" || String(a.score == null ? "" : a.score).trim() === "") return null;
+  const hs = Number(h.score), as = Number(a.score);
+  if (!Number.isFinite(hs) || !Number.isFinite(as)) return null;
+  const st = hc.status && hc.status.type || {};
+  return { home: hs, away: as, state: String(st.state || ""), completed: !!st.completed, clock: hc.status && hc.status.displayClock || "" };
+}
+function szApplyEspnFootballScore(detail, sc) {
+  if (!detail || !sc) return detail;
+  if (detail.status === "FINISHED") return detail;
+  const inPlay = sc.state === "in" || detail.status === "IN_PLAY" || detail.status === "PAUSED";
+  if (!inPlay && !sc.completed) return detail;
+  const score = `${sc.home} - ${sc.away}`;
+  const done = !!sc.completed;
+  const out = { ...detail, fullTime: score, status: done ? "FINISHED" : "IN_PLAY" };
+  if (done) out.winner = sc.home > sc.away ? detail.home : sc.away > sc.home ? detail.away : "Draw";
+  else out.winner = null;
+  return out;
 }
 async function espnGenericDetail(env, id) {
   const [leaguePath, eventId] = String(id).split(":");
@@ -7428,6 +7458,7 @@ if (lm2 && lm2.status === "live") {
           } catch (e) {
           }
           const tl = await espnSoccerTimeline(env, fdetail).catch(() => null);
+          fdetail = szApplyEspnFootballScore(fdetail, tl && tl.espnScore);
           return json({ sport, detail: fdetail, timeline: tl ? tl.timeline : null, commentary: tl ? tl.commentary : null, stats: tl ? tl.stats : null });
         }
         const gd = await espnGenericDetail(env, id);
