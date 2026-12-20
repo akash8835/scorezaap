@@ -1579,7 +1579,11 @@ function szFootDropCrossSourceDupes(rows) {
     for (const e of sb && sb.events || []) {
       if (!e || e.id == null || seenEspn[e.id] != null) continue;
       seenEspn[e.id] = 1;
-      const mm = espnEventToMatch("football", "soccer/all", "\u26BD", e, "Football");
+      const mm = espnEventToMatch("football", "soccer/all", "\u26BD", e, szEspnEventLeague(e));
+      // No league on the event: leave the label empty rather than printing the
+      // sport's own name, which reads as a competition and repeats the slab
+      // ("Football · Football").
+      if (!mm.matchType) mm.matchType = "";
       mm.comp = null;
       mm.espnLeague = null;
       if (seenIds[mm.id]) continue;
@@ -1611,6 +1615,25 @@ __name22222(fetchFootball, "fetchFootball");
 __name222222(fetchFootball, "fetchFootball");
 __name2222222(fetchFootball, "fetchFootball");
 __name22222222(fetchFootball, "fetchFootball");
+// ESPN's all-leagues board carries the league per event, not per response: the
+// response's leagues[0] is empty, so every row from it fell back to the sport's
+// own name and the site showed "Tottenham Hotspur at Manchester United" with no
+// hint that it was the Women's Super League - the same fixture name a men's
+// reader would take as Premier League. Read the league off the event.
+function szEspnEventLeague(e) {
+  const c = (e && e.competitions && e.competitions[0]) || {};
+  const note = String(c.altGameNote || "").trim();
+  if (note) return note;
+  const notes = Array.isArray(c.notes) ? c.notes : [];
+  for (const n of notes) {
+    const head = String(n && n.headline || "").trim();
+    if (head) return head;
+  }
+  const slug = String(e && e.season && e.season.slug || "");
+  const m = /^\d{4}-\d{2}-(.+)$/.exec(slug);
+  if (m) return m[1].split("-").filter(Boolean).map((w) => w[0].toUpperCase() + w.slice(1)).join(" ");
+  return "";
+}
 function espnEventToMatch(sport, leagueLabel, icon, e, extraLeague) {
   const c = (e.competitions || [])[0] || {};
   const comps = c.competitors || [];
