@@ -4232,7 +4232,11 @@ function footPanes(d){
  if(CTAB==='Stats')return statsPane();
  if(CTAB==='Summary'){
   const fin=d.status==='FINISHED';
+  // The Summary used to open on a single Status row and a pointer to another
+  // tab. A reader arriving from the board wants the kick-off, the ground and
+  // the competition on the tab that opens first; the Info tab keeps the rest.
   return '<div class="pane fadeup">'+irow('Status',d.status)+irow('Half-time',d.halfTime)+(fin?irow('Full-time',d.fullTime)+irow('Result',d.winner):'')+
+  irow('Kick-off',d.date?dt(d.date):null)+irow('Venue',d.venue)+irow('Competition',d.competition)+
   '<div class="note">Goal scorers, cards and minute-by-minute events: see the <b>Timeline</b> tab.</div></div>';
  }
  return '<div class="pane fadeup">'+
