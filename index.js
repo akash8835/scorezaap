@@ -4058,6 +4058,7 @@ setupBell();
 
 let DETAIL=null,SQUADS=null,SCARD=null,TIMELINE=null,COMM=null,STATS=null,GRAPHS=null,CTAB=null,CINN=0,ENDED=true;
 function dt(t){if(!t)return null;try{const s=String(t);return new Date(s.endsWith('Z')?s:s+'Z').toLocaleString('en-IN',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true})}catch(e){return String(t)}}
+function dtIst(t){if(!t)return null;try{const s=String(t);return new Date(s.endsWith('Z')?s:s+'Z').toLocaleString('en-IN',{timeZone:'Asia/Kolkata',weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true})+' IST'}catch(e){return String(t)}}
 function tabs(list){return '<div class="htab">'+list.map(t=>'<button data-t="'+t+'" class="'+(CTAB===t?'on':'')+'">'+t+'</button>').join('')+'</div>'}
 function irow(k,v){return v?'<div class="irow"><span class="k">'+k+'</span><span class="v">'+esc(v)+'</span></div>':''}
 function isLive(d){if(SPORT==='cricket')return d.started&&!d.ended;return d.state==='live'||d.status==='IN_PLAY'||d.status==='PAUSED'}
@@ -4236,11 +4237,11 @@ function footPanes(d){
   // tab. A reader arriving from the board wants the kick-off, the ground and
   // the competition on the tab that opens first; the Info tab keeps the rest.
   return '<div class="pane fadeup">'+irow('Status',d.status)+irow('Half-time',d.halfTime)+(fin?irow('Full-time',d.fullTime)+irow('Result',d.winner):'')+
-  irow('Kick-off',d.date?dt(d.date):null)+irow('Venue',d.venue)+irow('Competition',d.competition)+
+  irow('Kick-off',d.date?dtIst(d.date):null)+irow('Venue',d.venue)+irow('Competition',d.competition)+
   '<div class="note">Goal scorers, cards and minute-by-minute events: see the <b>Timeline</b> tab.</div></div>';
  }
  return '<div class="pane fadeup">'+
-  irow('Competition',d.competition)+irow('Stage',d.stage)+(d.matchday?irow('Matchday',d.matchday):'')+irow('Kick-off',d.date?dt(d.date):null)+'<div id="wx"></div>'+irow('Venue',d.venue)+irow('Status',d.status)+'</div>';
+  irow('Competition',d.competition)+irow('Stage',d.stage)+(d.matchday?irow('Matchday',d.matchday):'')+irow('Kick-off',d.date?dtIst(d.date):null)+'<div id="wx"></div>'+irow('Venue',d.venue)+irow('Status',d.status)+'</div>';
 }
 function espnPanes(d){
  if(CTAB==='Timeline')return timelinePane();
