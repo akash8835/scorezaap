@@ -41,11 +41,20 @@ def submit(path):
 
 
 def collect(rid):
-    """Poll until every node has an answer or the deadline passes."""
+    """Poll until every node has an answer or the deadline passes.
+
+    The probe service itself can stall: a read that times out is the service not
+    answering, which means the site state is unknown, not broken. Let it surface
+    as a probe error so main() can report "unmeasured" (exit 2) instead of a
+    traceback that reads as a site failure.
+    """
     deadline = time.time() + POLL_SECONDS
     last = {}
     while time.time() < deadline:
-        last = json.loads(_get("https://check-host.net/check-result/" + rid))
+        try:
+            last = json.loads(_get("https://check-host.net/check-result/" + rid))
+        except Exception as e:
+            raise ProbeUnavailable(str(e)[:100]) from e
         if all(v is not None for v in last.values()):
             break
         time.sleep(3)
@@ -87,6 +96,10 @@ def direct(path):
         return {"error": str(e)[:120]}
 
 
+class ProbeUnavailable(Exception):
+    """The probe service did not answer; the site state is unknown."""
+
+
 def probe(path, attempts=2):
     """Ask the Indian nodes; a node that never answers is unmeasured, not broken.
 
@@ -102,7 +115,12 @@ def probe(path, attempts=2):
             nodes = {"submit": {"state": "error", "detail": str(e)[:100]}}
             time.sleep(2)
             continue
-        nodes = collect(rid)
+        try:
+            nodes = collect(rid)
+        except ProbeUnavailable as e:
+            nodes = {"probe": {"state": "error", "detail": str(e)[:100]}}
+            time.sleep(2)
+            continue
         if any(v.get("state") == "answered" for v in nodes.values()):
             return nodes
         time.sleep(3)
@@ -145,4 +163,12 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except SystemExit:
+        raise
+    except Exception as e:  # a probe fault is unknown state, never site breakage
+        print(json.dumps({"ok": False, "site": SITE, "verdict": "unmeasured",
+                          "unmeasured": ["probe error: %s" % str(e)[:120]],
+                          "checked_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}))
+        sys.exit(2)
