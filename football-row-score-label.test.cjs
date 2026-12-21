@@ -47,3 +47,23 @@ assert.equal(c.__score({ sport: 'football', home: {}, away: { short: 'CHU' }, sc
 assert.equal(c.__score(row({ scores: [{ value: '1 - 2' }, { value: '3 - 4' }] })), 'SCD 1 - 2 CHU \xB7 SCD 3 - 4 CHU');
 
 console.log('football-row-score-label: ok');
+
+// The row's time line: a provider that spells the final state "FINISHED" reads as
+// FT, matching the rows built from the other feed, and a delayed row says so
+// instead of printing a past time.
+{
+  const wAt = src.indexOf("const when=m.status==='upcoming'?");
+  const wEnd = src.indexOf(';', src.indexOf("(m.statusText||'')", wAt));
+  assert.ok(wAt > 0 && wEnd > wAt, 'the fixtures row time expression must be present');
+  const whenExpr = src.slice(wAt, wEnd);
+  assert.ok(!/(^|[^\\])\\d/.test(whenExpr), 'no single-escaped \\d in the embedded time expression');
+  const c2 = vm.createContext({ tstr: (s) => 'time:' + s, Date, String });
+  vm.runInContext('globalThis.__when = (m) => { ' + whenExpr + '; return when; };', c2);
+  assert.equal(c2.__when({ status: 'finished', statusText: 'FINISHED' }), 'FT');
+  assert.equal(c2.__when({ status: 'finished', statusText: 'FT' }), 'FT');
+  assert.equal(c2.__when({ status: 'finished', statusText: 'England won by 218 runs' }), 'England won by 218 runs');
+  assert.equal(c2.__when({ status: 'upcoming', delayed: true, statusText: 'Scheduled', start: '2026-12-20T18:00Z' }), 'Delayed');
+  assert.equal(c2.__when({ status: 'upcoming', delayed: true, statusText: 'Postponed', start: '2026-12-20T18:00Z' }), 'Postponed');
+  assert.equal(c2.__when({ status: 'upcoming', start: '2026-12-21T12:00Z' }), 'time:2026-12-21T12:00Z');
+  assert.equal(c2.__when({ status: 'live', statusText: "53'" }), "53'");
+}
