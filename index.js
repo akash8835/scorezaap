@@ -2680,6 +2680,25 @@ __name22222222(espnSoccerTimeline, "espnSoccerTimeline");
 // the sport's own name and the match page printed "IN_PLAY - Football - Sky
 // Stadium": a competition label that only repeats the sport tells a reader
 // nothing. Keep a real competition, drop the echo.
+// The provider's own list keeps a fixture marked "scheduled" long after its kick-off
+// has passed - ESPN still said STATUS_SCHEDULED for two Brazilian games 18 hours
+// late, and Cricbuzz kept a T20 in Preview eight hours on. Printing a bare past
+// time under "Upcoming fixtures" reads as a broken site, so a scheduled row whose
+// start is more than six hours gone is labelled delayed instead. The provider never
+// said postponed, so the label says only that the start has slipped.
+function szMarkDelayed(rows, now, hours) {
+  const limit = (hours == null ? 6 : hours) * 3600 * 1e3;
+  const at = Number.isFinite(now) ? now : Date.now();
+  let changed = false;
+  for (const m of rows || []) {
+    if (!m || m.status !== "upcoming" || !m.start || m.delayed) continue;
+    const start = Date.parse(m.start);
+    if (!Number.isFinite(start) || at - start <= limit) continue;
+    m.delayed = true;
+    changed = true;
+  }
+  return changed;
+}
 function szCompetitionLabel(sport, value) {
   const v = String(value || "").replace(/\s+/g, " ").trim();
   if (!v) return "";
@@ -3120,7 +3139,7 @@ function cardStatusText(m){
 function matchCard(m,i){
  const _ph=/^(tbc|tba)$/i.test(String(m.home&&m.home.short||''))&&/^(tbc|tba)$/i.test(String(m.away&&m.away.short||''));
  const pair=_ph?'Teams TBC':esc((m.home&&(m.home.short||m.home.name))||'TBC')+' <span style="color:var(--dim);font-weight:400">vs</span> '+esc((m.away&&(m.away.short||m.away.name))||'TBC');
- const st=m.status==='live'?'<span class="pill live">Live</span>':m.status==='finished'?'<span class="pill fin">FT</span>':'<span class="pill up">'+esc(localTime(m.start)||'Soon')+'</span>';
+ const st=m.status==='live'?'<span class="pill live">Live</span>':m.status==='finished'?'<span class="pill fin">FT</span>':m.delayed?'<span class="pill up">Delayed</span>':'<span class="pill up">'+esc(localTime(m.start)||'Soon')+'</span>';
  const icon='';
  const stxt=(m.status==='live'&&m.statusText?'<span class="stxt">'+esc(cardStatusText(m))+'</span>':'')+(m.status==='live'&&m.scoreDelayed?'<span class="stxt" title="Live update from the source is delayed">Score may be delayed</span>':'');
  let body='';
@@ -4943,7 +4962,7 @@ async function load(){
   document.title=(MODE==='archives'?'Archives - Results':'Schedule - Fixtures')+' - ScoreZaap';
   let h='<div class="hero"><div><h2>'+(MODE==='archives'?'Archives':'Schedule')+'</h2><div class="meta">'+(MODE==='archives'?'Recent cricket and football results':'Upcoming fixtures and live matches')+'</div></div></div>';
   h+='<div class="tabswitch"><a href="/schedule" class="'+(MODE==='fixtures'?'on':'')+'">Fixtures</a><a href="/archives" class="'+(MODE==='archives'?'on':'')+'">Archives</a></div>';
-  const row=m=>{const sc=(m.scores||[]).map(s=>esc(s.value)).join(' \xB7 ');const when=m.status==='upcoming'?tstr(m.start):(m.statusText||'');return '<a class="mrow" href="/match/'+m.sport+'/'+encodeURIComponent(m.id)+'"><div class="mt1">'+esc(m.home&&(m.home.short||m.home.name)||'')+' vs '+esc(m.away&&(m.away.short||m.away.name)||'')+' <span style="color:var(--dim);font-size:11px;font-weight:500">'+esc(m.slab)+(m.matchType?' \xB7 '+esc(m.matchType):'')+'</span>'+(m.status==='live'?'<span class="lv">LIVE</span>':'')+'</div>'+(sc?'<div class="msc">'+sc+'</div>':'')+'<div class="mm2">'+esc(when)+(m.venue?' \xB7 '+esc(m.venue):'')+'</div></a>'};
+  const row=m=>{const sc=(m.scores||[]).map(s=>{const v=String(s&&s.value||'');const h=m.home&&(m.home.short||''),a=m.away&&(m.away.short||'');return (m.sport==='football'&&h&&a&&/^\d+\s*-\s*\d+$/.test(v))?esc(h+' '+v+' '+a):esc(v);}).join(' \xB7 ');const when=m.status==='upcoming'?(m.delayed?'Delayed':tstr(m.start)):(m.statusText||'');return '<a class="mrow" href="/match/'+m.sport+'/'+encodeURIComponent(m.id)+'"><div class="mt1">'+esc(m.home&&(m.home.short||m.home.name)||'')+' vs '+esc(m.away&&(m.away.short||m.away.name)||'')+' <span style="color:var(--dim);font-size:11px;font-weight:500">'+esc(m.slab)+(m.matchType?' \xB7 '+esc(m.matchType):'')+'</span>'+(m.status==='live'?'<span class="lv">LIVE</span>':'')+'</div>'+(sc?'<div class="msc">'+sc+'</div>':'')+'<div class="mm2">'+esc(when)+(m.venue?' \xB7 '+esc(m.venue):'')+'</div></a>'};
   if(MODE==='fixtures'&&live.length)h+='<div class="sect">Live now</div>'+live.map(row).join('');
   let lastK='';
   arr.forEach(m=>{const k=m.start?dkey(m.start):'tbd';if(k!==lastK){lastK=k;h+='<div class="dayh">'+(k==='tbd'?'Date TBC':esc(dlabel(k)))+'</div>'}h+=row(m)});
@@ -6702,6 +6721,11 @@ var index_default = {
             c2.at = next.at;
           }
         }
+      } catch (e) {
+      }
+      try {
+        szMarkDelayed(c2.matches, Date.now());
+        szMarkDelayed(f2.matches, Date.now());
       } catch (e) {
       }
       const szResp = json({
