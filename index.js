@@ -1919,6 +1919,7 @@ async function refresh(kind, env, ctx) {
       const fbStats = env.__fbStats = {};
       const matches = await fetchFootball(env, fbStats, oldBlob && oldBlob.matches);
       fbStats.changed = !oldBlob || JSON.stringify(oldBlob.matches) !== JSON.stringify(matches);
+      await szFeedSeenMark(env, ["football"], Date.now());
       if (fbStats.changed) {
         await kv.put("football", JSON.stringify({ at: Date.now(), matches }));
         if (env.DB) ctx.waitUntil(dbUpsertMatches(env, "football", matches));
@@ -2169,6 +2170,7 @@ async function refresh(kind, env, ctx) {
     }
   } catch (e) {
   }
+  const seenKeys = [];
   for (let i = 0; i < ESPN_SPORTS.length; i++) {
     try {
       if (espn[i]) {
@@ -2178,10 +2180,13 @@ async function refresh(kind, env, ctx) {
           await kv.put(ekey, JSON.stringify({ at: Date.now(), matches: espn[i] }));
           if (env.DB) ctx.waitUntil(dbUpsertMatches(env, ESPN_SPORTS[i].key, espn[i]));
         }
+        seenKeys.push(ekey);
       }
     } catch (e) {
     }
   }
+  if (Array.isArray(cricket)) seenKeys.push("cricket");
+  await szFeedSeenMark(env, seenKeys, Date.now());
 }
 __name(refresh, "refresh");
 __name2(refresh, "refresh");
@@ -5232,6 +5237,40 @@ async function szDailySitemapPosts(env) {
 __name(szDailySitemapPosts, 'szDailySitemapPosts');
 function szDailySlug(day) { return 'sports-results-' + day; }
 __name(szDailySlug, 'szDailySlug');
+// A snapshot's `at` is the last time its content CHANGED, which is what the
+// boards want: a quiet feed keeps its old timestamp and nothing re-renders.
+// The daily roundup was using that same timestamp as "did we read this feed
+// recently", so on a quiet night (MLB off-season, F1 between races, tennis
+// overnight) it counted two or three feeds as stale and deferred the roundup
+// for hours, reporting the site degraded meanwhile. Keep a separate heartbeat
+// of the last successful read per feed and let the roundup decide freshness on
+// the later of the two.
+async function szFeedSeenMark(env, keys, nowMs) {
+  if (!env.SPORTS_KV || !Array.isArray(keys) || !keys.length) return;
+  try {
+    const cur = await env.SPORTS_KV.get('feed_seen', 'json');
+    const feeds = Object.assign({}, (cur && cur.feeds) || {});
+    // The freshness window is two hours, so a heartbeat that is a few minutes
+    // behind is harmless. Skip the write when every feed we just read is
+    // already stamped inside twenty minutes: this runs on every score pass and
+    // KV writes are a metered resource on the free plan.
+    const stamp = Number((cur && cur.at) || 0);
+    const settled = stamp > 0 && nowMs - stamp < 20 * 6e4 && keys.every((k) => k && Number(feeds[k] || 0) >= nowMs - 20 * 6e4);
+    if (settled) return;
+    for (const k of keys) if (k) feeds[String(k)] = nowMs;
+    await env.SPORTS_KV.put('feed_seen', JSON.stringify({ at: nowMs, feeds }));
+  } catch (e) {
+  }
+}
+__name(szFeedSeenMark, 'szFeedSeenMark');
+function szFeedSnapshotFresh(blobAt, seenAt, nowMs, maxAgeMs) {
+  const at = Math.max(Number(blobAt) || 0, Number(seenAt) || 0);
+  if (!Number.isFinite(at) || at <= 0) return false;
+  const age = nowMs - at;
+  const limit = Number.isFinite(maxAgeMs) && maxAgeMs > 0 ? maxAgeMs : 2 * 36e5;
+  return age >= -5 * 6e4 && age <= limit;
+}
+__name(szFeedSnapshotFresh, 'szFeedSnapshotFresh');
 async function szDailyPublish(env, nowMs = Date.now()) {
   await szDailyEnsureSchema(env);
   const day = szDailyDate(nowMs);
@@ -5242,18 +5281,21 @@ async function szDailyPublish(env, nowMs = Date.now()) {
   const sources = [];
   const sourceMatches = [];
   const stale = [];
+  const seenBlob = await readKV(env, 'feed_seen', { at: 0, feeds: {} }).catch(() => ({ at: 0, feeds: {} }));
+  const seenFeeds = (seenBlob && seenBlob.feeds) || {};
   for (const spec of SZ_DAILY_RESULT_SOURCES) {
     const blob = await readKV(env, spec.key, { at: 0, matches: [] }).catch(() => null);
     const at = Number(blob?.at || 0);
-    const age = nowMs - at;
-    if (!Number.isFinite(at) || at <= 0 || age < -5 * 6e4 || age > 2 * 36e5 || !Array.isArray(blob?.matches)) {
+    const seenAt = Number(seenFeeds[spec.key] || 0);
+    if (!Array.isArray(blob?.matches) || !szFeedSnapshotFresh(at, seenAt, nowMs, 2 * 36e5)) {
       stale.push(spec.label);
       continue;
     }
-    sources.push({ sport: spec.sport, label: spec.label, snapshot_at: new Date(at).toISOString() });
-    for (const m of blob.matches) sourceMatches.push({ spec, match: m, snapshotAt: at });
+    const dataAt = at > 0 ? at : seenAt;
+    sources.push({ sport: spec.sport, label: spec.label, snapshot_at: new Date(dataAt).toISOString() });
+    for (const m of blob.matches) sourceMatches.push({ spec, match: m, snapshotAt: dataAt });
   }
-  if (sources.length < 3) throw new Error('Fewer than three fresh score feeds; daily roundup deferred');
+  if (sources.length < 3) throw new Error('Fewer than three fresh score feeds; daily roundup deferred (stale: ' + (stale.join(', ') || 'none') + ')');
   const priorPosts = await env.DB.prepare(`SELECT results_json FROM sz_daily_posts ORDER BY published_date DESC LIMIT 7`).all().catch(() => ({ results: [] }));
   const seen = new Set();
   for (const p of Array.isArray(priorPosts?.results) ? priorPosts.results : []) {
