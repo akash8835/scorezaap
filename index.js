@@ -2922,6 +2922,7 @@ h1 span{color:var(--lime)}
 .inn{display:flex;justify-content:space-between;font-size:12.5px;color:var(--dim);padding:2.5px 0}
 .inn b{color:var(--txt);font-weight:600}
 .venue{font-size:11px;color:var(--dim);margin-top:8px}
+.res{font-size:11.5px;font-weight:600;color:var(--txt);margin-top:10px;line-height:1.45}
 .card.fin{opacity:.72}
 .skel{background:var(--card);border:1px solid var(--line);border-radius:18px;height:96px;margin-bottom:10px;position:relative;overflow:hidden}
 .skel::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.06),transparent);animation:shimmer 1.3s infinite}
@@ -3159,7 +3160,11 @@ function matchCard(m,i){
    const hv=val?val.split(' - ')[0]:null,av=val?val.split(' - ')[1]:null;
    body=_ph?'<div class="tm"><div class="tn">Teams TBC</div></div>':teamRow(m.home,hv?hv.replace(/^[A-Z]+ /,''):null)+teamRow(m.away,av?av.replace(/ [A-Z]+$/,''):null);
  }
- return '<div class="card '+m.sport+' '+m.status+(m.status==='finished'?' fin':'')+'" data-id="'+esc(m.id)+'" data-sport="'+m.sport+'" style="animation-delay:'+Math.min(i*45,400)+'ms"><div class="mt">'+icon+' '+st+stxt+(m.matchType?'<span style="margin-left:'+(stxt?'8px':'auto')+'">'+esc(m.matchType)+'</span>':'')+'</div>'+body+(m.venue&&m.sport!=='f1'?'<div class="venue">Venue: '+esc(m.venue)+'</div>':'')+'</div>';
+ // A finished card showed the FT pill, the two innings and the venue, so a reader had to work
+ // out who won by comparing totals. The provider already says it in words, so a finished
+ // cricket card states the result. A bare "Finished"/"FT" status adds nothing and is left off.
+ const resultLine=(m.status==='finished'&&m.sport==='cricket'&&m.statusText&&!/^(finished|ft|result|abandoned)$/i.test(String(m.statusText).trim()))?'<div class="res">'+esc(m.statusText)+'</div>':'';
+ return '<div class="card '+m.sport+' '+m.status+(m.status==='finished'?' fin':'')+'" data-id="'+esc(m.id)+'" data-sport="'+m.sport+'" style="animation-delay:'+Math.min(i*45,400)+'ms"><div class="mt">'+icon+' '+st+stxt+(m.matchType?'<span style="margin-left:'+(stxt?'8px':'auto')+'">'+esc(m.matchType)+'</span>':'')+'</div>'+body+resultLine+(m.venue&&m.sport!=='f1'?'<div class="venue">Venue: '+esc(m.venue)+'</div>':'')+'</div>';
 }
 function szTidyTitle(t){
  const w=String(t||'').split(' ');
