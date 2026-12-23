@@ -46,16 +46,25 @@ const innings = [{ inning: 'SL', r: 168, w: 8, o: 20 }, { inning: 'IND', r: 57, 
   assert.ok(!/once play begins/.test(html));
 }
 
-// 3. Before the first ball the old sentence is still the true one.
+// 3. Before the first ball there are no totals to point at, so the old
+// sentence is still the true one - and a toss-complete match with no balls
+// bowled is the same case.
 {
   const html = render({ scorecard: {}, detail: { started: false, ended: false }, innings: [] });
   assert.match(html, /Scorecard will appear once play begins\./);
+  const tossed = render({ scorecard: {}, detail: { started: true, ended: false }, innings: [] });
+  assert.match(tossed, /Scorecard will appear once play begins\./);
+  assert.ok(!/Detailed scorecard is updating/.test(tossed));
 }
 
-// 4. A finished match keeps the provider-unavailable sentence.
+// 4. A finished match keeps the provider-unavailable sentence, and only claims
+// final totals are shown when they are.
 {
   const html = render({ scorecard: {}, detail: { started: true, ended: true }, innings });
   assert.match(html, /not available from the score provider\. Final innings totals are shown above\./);
+  const bare = render({ scorecard: {}, detail: { started: true, ended: true }, innings: [] });
+  assert.match(bare, /not available from the score provider\./);
+  assert.ok(!/Final innings totals are shown above/.test(bare));
 }
 
 // 5. A real scorecard is untouched: chips and the innings table render as before.

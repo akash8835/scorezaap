@@ -4234,9 +4234,14 @@ function cricScorecard(d){
   // An empty scorecard object used to read as "play has not started", so a live
   // match whose provider scorecard was pushed back told the reader the scorecard
   // would appear once play began, while the innings totals sat right above it.
-  // The match's own state decides which sentence is true.
-  const underway=!!(d&&(d.started||(d.innings&&d.innings.length)));
-  const note=!underway?'<div class="note">Scorecard will appear once play begins.</div>':(d.ended?'<div class="note">Full scorecard for this match is not available from the score provider. Final innings totals are shown above.</div>':'<div class="note">Detailed scorecard is updating from the score provider. Innings totals above are live.</div>');
+  // What the match actually holds decides the sentence, and the note only points
+  // at totals that are really there.
+  const totals=(d&&d.innings)||[];
+  const note=(d&&d.ended)
+    ? '<div class="note">Full scorecard for this match is not available from the score provider.'+(totals.length?' Final innings totals are shown above.':'')+'</div>'
+    : (totals.length
+      ? '<div class="note">Detailed scorecard is updating from the score provider. Innings totals above are live.</div>'
+      : '<div class="note">Scorecard will appear once play begins.</div>');
   const fallback=(d.innings&&d.innings.length)?'<div class="inncard" style="padding:14px 16px">'+d.innings.map(i=>'<div style="padding:7px 0;display:flex;justify-content:space-between"><span style="color:var(--dim);font-size:13px">'+esc(i.inning)+'</span><b class="innscore" style="font-size:18px">'+esc(String(i.r))+'/'+esc(String(i.w))+'<small>'+esc(i.o==null?'':String(i.o))+(i.o==null||i.o===''?'':' ov')+'</small></b></div>').join('')+'</div>':'';
   return '<div class="pane">'+fallback+note+'</div>';
  }
