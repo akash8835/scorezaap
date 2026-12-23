@@ -1429,8 +1429,46 @@ function szFootSameTeam(a, b) {
   // United" against "Manchester City" does not.
   const shorter = sa.length <= sb.length ? sa : sb;
   const longer = sa.length <= sb.length ? sb : sa;
+  let plain = true;
   for (const w of shorter) {
-    if (!longer.some((x) => szFootWordSame(w, x))) return false;
+    if (!longer.some((x) => szFootWordSame(w, x))) { plain = false; break; }
+  }
+  if (plain) return true;
+  return szFootAbbrevTeam(shorter, longer);
+}
+// One feed shortens a club to its initials where the other spells it out:
+// "Sporting CP" against "Sporting Clube de Portugal". A two or three letter
+// token is allowed to stand for the initials of the longer name's remaining
+// words, but only when some other word of the shorter name already matched, so
+// two bare abbreviations cannot invent a fixture.
+function szFootAbbrevTeam(shorter, longer) {
+  const used = new Set();
+  const pending = [];
+  for (const w of shorter) {
+    let hit = -1;
+    for (let i = 0; i < longer.length; i++) {
+      if (szFootWordSame(w, longer[i])) { hit = i; break; }
+    }
+    if (hit >= 0) used.add(hit);
+    else pending.push(w);
+  }
+  if (!pending.length || !used.size) return false;
+  for (const w of pending) {
+    if (!/^[a-z]{2,3}$/.test(w)) return false;
+    const initials = [];
+    for (let i = 0; i < longer.length; i++) {
+      if (!used.has(i) && longer[i].length >= 3) initials.push(longer[i][0]);
+    }
+    let ok = false;
+    for (let s = 0; s < initials.length && !ok; s++) {
+      let acc = "";
+      for (let e = s; e < initials.length; e++) {
+        acc += initials[e];
+        if (acc === w) { ok = true; break; }
+        if (acc.length >= w.length) break;
+      }
+    }
+    if (!ok) return false;
   }
   return true;
 }

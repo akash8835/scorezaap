@@ -108,4 +108,30 @@ const espn = (id, home, away, start, status, score) => ({
   assert.ok(!c.szFootSameTeam('Real Madrid', 'Real Sociedad'));
 }
 
+// 7. One feed shortens a club to its initials: football-data said "Sporting
+//    Clube de Portugal vs GD Estoril Praia", ESPN said "Estoril at Sporting
+//    CP", and both cards went up for the same 20:45 kickoff.
+{
+  const rows = [
+    fd(567385, 'Sporting Clube de Portugal', 'GD Estoril Praia', '2026-12-22T20:45:00Z', 'finished', '3 - 1'),
+    espn(401885358, 'Sporting CP', 'Estoril', '2026-12-22T20:45Z', 'finished', 'SCP 3 - 1 EPF')
+  ];
+  const out = c.szFootDropCrossSourceDupes(rows);
+  assert.equal(out.length, 1, 'one Sporting-Estoril card, got ' + out.map((m) => m.title).join(' | '));
+  assert.ok(c.szFootSameTeam('Sporting CP', 'Sporting Clube de Portugal'));
+}
+
+// 8. Initials must not merge different clubs, and a bare abbreviation is not
+//    enough on its own to call two rows the same fixture.
+{
+  assert.ok(!c.szFootSameTeam('Sporting CP', 'Sporting Kansas City'));
+  assert.ok(!c.szFootSameTeam('AZ', 'Almere City'));
+  const rows = [
+    fd(41, 'Sporting Kansas City', 'Portland Timbers', '2026-12-20T01:00:00Z', 'finished', '1 - 0'),
+    espn(51, 'Sporting CP', 'Estoril', '2026-12-20T01:00Z', 'finished', 'SCP 2 - 0 EPF')
+  ];
+  const out = c.szFootDropCrossSourceDupes(rows);
+  assert.equal(out.length, 2, 'two different Sporting fixtures stay separate');
+}
+
 console.log('football-cross-source-dupe ok');
