@@ -3188,7 +3188,21 @@ function matchCard(m,i){
  const stxt=(m.status==='live'&&m.statusText?'<span class="stxt">'+esc(cardStatusText(m))+'</span>':'')+(m.status==='live'&&m.scoreDelayed?'<span class="stxt" title="Live update from the source is delayed">Score may be delayed</span>':'');
  let body='';
  if(m.sport==='cricket'&&m.scores&&m.scores.length){
-   body='<div class="tm"><div class="tn">'+pair+'</div></div>'+m.scores.map(s=>'<div class="inn"><span>'+esc(s.inning||'Score')+'</span><b data-ts>'+esc(s.value)+'</b></div>').join('');
+   // Board innings labels carry the innings number ("PUN 1"). Next to the team
+   // code that digit reads like a score of one run, and it says nothing while a
+   // side is batting for the first time; it only matters on a later innings.
+   const innLabel=function(s){
+     const raw=String((s&&s.inning)||'Score');
+     const sp=raw.lastIndexOf(' ');
+     if(sp>0){
+       const tail=raw.slice(sp+1);
+       let allDigits=tail.length>0;
+       for(let k=0;k<tail.length;k++){const ch=tail[k];if(ch<'0'||ch>'9'){allDigits=false;break;}}
+       if(allDigits&&Number(tail)===1)return raw.slice(0,sp);
+     }
+     return raw;
+   };
+   body='<div class="tm"><div class="tn">'+pair+'</div></div>'+m.scores.map(s=>'<div class="inn"><span>'+esc(innLabel(s))+'</span><b data-ts>'+esc(s.value)+'</b></div>').join('');
  } else if(m.sport==='tennis'&&m.scores&&m.scores.length){
    body='<div class="tm"><div class="tn">'+pair+'</div></div><div class="inn"><span>Sets</span><b data-ts>'+esc(m.scores[0].value)+'</b></div>';
  } else if(m.sport==='f1'){
