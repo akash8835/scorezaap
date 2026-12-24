@@ -11,6 +11,9 @@ a=src.indexOf('          let scorecardStale = false;');b=src.indexOf('          
 const progress=src.slice(src.indexOf('function szCricketTeamKey('),src.indexOf('// The same rule applied to display rows'));
 // Progress helpers precede the innings-break function in this source.
 if(progress)vm.runInContext(progress,c);
+// The handler keeps a row's overs when a provider card omits them.
+const oversHelper=src.slice(src.indexOf('function szFillInningsOvers('),src.indexOf('\nfunction ',src.indexOf('function szFillInningsOvers(')+10));
+if(oversHelper)vm.runInContext(oversHelper,c);
 c.szListCricketInnings=m=>m?.innings||[];
 async function run(detail,scorecard,list=null){c.input={detail,scorecard,list};return vm.runInContext(`(async()=>{let cached=input.detail,scorecard=input.scorecard;const liveNow=cached.started&&!cached.ended;const id='cbz_test',env={SPORTS_KV:{get:async()=>input.list}};${block}return {cached,scorecard,scorecardStale}})()`,c)}
 (async()=>{

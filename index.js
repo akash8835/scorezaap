@@ -223,6 +223,23 @@ function szListCricketInnings(match) {
     return m ? { inning: s.inning || "", r: +m[1], w: +m[2], o: m[3] } : null;
   }).filter(Boolean);
 }
+// A provider scorecard can leave the overs out of a completed innings row while
+// the same innings on the board still carries them ("371/5 (50)"). Losing the
+// figure printed "371/5 ( overs)" on the match page, so a row that arrives
+// without overs takes them from the board row or the detail copy we already had.
+function szFillInningsOvers(rows, sources) {
+  const known = [];
+  for (const src of sources || []) {
+    for (const i of src || []) {
+      if (i && i.o != null && i.o !== "") known.push(i);
+    }
+  }
+  return (rows || []).map((row) => {
+    if (!row || (row.o != null && row.o !== "")) return row;
+    const hit = known.find((i) => szCricketSameSide(i.inning, row.inning));
+    return hit ? { ...row, o: hit.o } : row;
+  });
+}
 // Provider status codes leak into titles and descriptions ("TIMED. Live on
 // ScoreZaap.", "FT. Live on ScoreZaap."). Say what a reader understands.
 function szMatchStatusLabel(text) {
@@ -5106,7 +5123,7 @@ function matchSSR(sport, j) {
   if (d.winner) h += "<p>" + ssrEsc(d.winner) + "</p>";
   if (d.toss) h += "<p>" + ssrEsc(d.toss) + "</p>";
   if (Array.isArray(d.innings) && d.innings.length) {
-    h += "<ul>" + d.innings.map((i) => "<li>" + ssrEsc(i.inning) + ": " + ssrEsc(i.r) + "/" + ssrEsc(i.w) + " (" + ssrEsc(i.o) + " overs)</li>").join("") + "</ul>";
+    h += "<ul>" + d.innings.map((i) => "<li>" + ssrEsc(i.inning) + ": " + ssrEsc(i.r) + "/" + ssrEsc(i.w) + (i.o == null || i.o === "" ? "" : " (" + ssrEsc(i.o) + " overs)") + "</li>").join("") + "</ul>";
   }
   if (Array.isArray(d.scores) && d.scores.length) {
     h += "<ul>" + d.scores.map((s) => "<li>" + ssrEsc(s.inning || s.label || "") + " " + ssrEsc(s.value || "") + "</li>").join("") + "</ul>";
@@ -7413,15 +7430,16 @@ var index_default = {
             liveNow || cached.ended ? cbzCommentary(env, id, cached.title, cached.date, liveNow).catch(() => null) : null
           ]);
           let scorecardStale = false;
+          const boardList = env.SPORTS_KV ? await env.SPORTS_KV.get("cricket", "json").catch(() => null) : null;
+          const boardMatch = boardList && Array.isArray(boardList.matches) ? boardList.matches.find((m) => m.id === id) : null;
+          const hadInnings = Array.isArray(cached.innings) ? cached.innings : [];
+          const listInnings = szListCricketInnings(boardMatch);
           if (liveNow && scorecard && Array.isArray(scorecard.innings)) {
             // An unlisted fixture can have only a title-derived fallback.
             // Older versions guessed 50 overs when the HTML omitted them.
             // That is not verified progress and cannot veto a real scorecard.
             let reference = cached.title === "Match" && !cached.date && !cached.matchType ? [] : cached.innings || [];
-            const latestList = env.SPORTS_KV ? await env.SPORTS_KV.get("cricket", "json").catch(() => null) : null;
-            const latestMatch = latestList && Array.isArray(latestList.matches) ? latestList.matches.find((m) => m.id === id) : null;
-            const listInnings = szListCricketInnings(latestMatch);
-            if (latestMatch && latestMatch.status === "live" && (!reference.length || szOlderCricketInnings(reference, listInnings, cached.matchType))) reference = listInnings;
+            if (boardMatch && boardMatch.status === "live" && (!reference.length || szOlderCricketInnings(reference, listInnings, cached.matchType))) reference = listInnings;
             if (szOlderCricketInnings(scorecard.innings, reference, cached.matchType)) {
               // Keep known newer totals; do not combine old batting/bowling figures with them.
               cached = { ...cached, innings: reference };
@@ -7438,7 +7456,7 @@ var index_default = {
               matchType: cached.matchType || meta.matchType || null,
               status: scorecard.status || cached.status, ended: !!scorecard.complete, started: true,
               winner: scorecard.complete ? scorecard.status || cached.winner : cached.winner,
-              innings: scorecard.innings.map((i) => ({ inning: i.team, r: i.runs, w: i.wkts, o: i.overs })) };
+              innings: szFillInningsOvers(scorecard.innings.map((i) => ({ inning: i.team, r: i.runs, w: i.wkts, o: i.overs })), [listInnings, hadInnings]) };
           }
           let graphs = null;
           try {
