@@ -3197,6 +3197,23 @@ function cardStatusText(m){
  const scored=(m.scores||[]).some(function(s){return /[0-9]+[/][0-9]+/.test(s.value||'')});
  return (toss&&!detailed&&scored)?'In progress':t;
 }
+// Board innings labels carry the innings number ("PUN 1"). Next to a team code
+// that digit reads like a score of one run, and it says nothing while a side is
+// batting for the first time; it only matters on a later innings. A first
+// innings shows the team alone, a later innings keeps its number, and names
+// that end in digits ("PAKU19 1") keep them. No backslash escapes: this code is
+// embedded in a JS string, where they would arrive as control characters.
+function innLabel(raw){
+ const t=String(raw==null||raw===''?'Score':raw);
+ const sp=t.lastIndexOf(' ');
+ if(sp>0){
+  const tail=t.slice(sp+1);
+  let allDigits=tail.length>0;
+  for(let k=0;k<tail.length;k++){const ch=tail[k];if(ch<'0'||ch>'9'){allDigits=false;break;}}
+  if(allDigits&&Number(tail)===1)return t.slice(0,sp);
+ }
+ return t;
+}
 function matchCard(m,i){
  const _ph=/^(tbc|tba)$/i.test(String(m.home&&m.home.short||''))&&/^(tbc|tba)$/i.test(String(m.away&&m.away.short||''));
  const pair=_ph?'Teams TBC':esc((m.home&&(m.home.short||m.home.name))||'TBC')+' <span style="color:var(--dim);font-weight:400">vs</span> '+esc((m.away&&(m.away.short||m.away.name))||'TBC');
@@ -3205,21 +3222,7 @@ function matchCard(m,i){
  const stxt=(m.status==='live'&&m.statusText?'<span class="stxt">'+esc(cardStatusText(m))+'</span>':'')+(m.status==='live'&&m.scoreDelayed?'<span class="stxt" title="Live update from the source is delayed">Score may be delayed</span>':'');
  let body='';
  if(m.sport==='cricket'&&m.scores&&m.scores.length){
-   // Board innings labels carry the innings number ("PUN 1"). Next to the team
-   // code that digit reads like a score of one run, and it says nothing while a
-   // side is batting for the first time; it only matters on a later innings.
-   const innLabel=function(s){
-     const raw=String((s&&s.inning)||'Score');
-     const sp=raw.lastIndexOf(' ');
-     if(sp>0){
-       const tail=raw.slice(sp+1);
-       let allDigits=tail.length>0;
-       for(let k=0;k<tail.length;k++){const ch=tail[k];if(ch<'0'||ch>'9'){allDigits=false;break;}}
-       if(allDigits&&Number(tail)===1)return raw.slice(0,sp);
-     }
-     return raw;
-   };
-   body='<div class="tm"><div class="tn">'+pair+'</div></div>'+m.scores.map(s=>'<div class="inn"><span>'+esc(innLabel(s))+'</span><b data-ts>'+esc(s.value)+'</b></div>').join('');
+   body='<div class="tm"><div class="tn">'+pair+'</div></div>'+m.scores.map(s=>'<div class="inn"><span>'+esc(innLabel(s&&s.inning))+'</span><b data-ts>'+esc(s.value)+'</b></div>').join('');
  } else if(m.sport==='tennis'&&m.scores&&m.scores.length){
    body='<div class="tm"><div class="tn">'+pair+'</div></div><div class="inn"><span>Sets</span><b data-ts>'+esc(m.scores[0].value)+'</b></div>';
  } else if(m.sport==='f1'){
@@ -4263,7 +4266,7 @@ function hero(d){
  // Scorecard tab, and the fallback note promised "final innings totals are
  // shown above" with nothing above. List them in the match's own order.
  if(SPORT==='cricket'&&Array.isArray(d.innings)&&d.innings.length){
-  sb='<div class="estrip hinn">'+d.innings.map(i=>'<span class="echip"><b>'+esc(i.inning)+'</b> '+esc(String(i.r))+'/'+esc(String(i.w))+' <small style="opacity:.7">'+esc(i.o==null?'':String(i.o))+(i.o==null||i.o===''?'':' ov')+'</small></span>').join('')+'</div>';
+  sb='<div class="estrip hinn">'+d.innings.map(i=>'<span class="echip"><b>'+esc(innLabel(i.inning))+'</b> '+esc(String(i.r))+'/'+esc(String(i.w))+' <small style="opacity:.7">'+esc(i.o==null?'':String(i.o))+(i.o==null||i.o===''?'':' ov')+'</small></span>').join('')+'</div>';
  }
  const bits=(d.title||'').split(', ');
  const main=bits.shift();
@@ -4311,7 +4314,7 @@ function cricScorecard(d){
     : (totals.length
       ? '<div class="note">Detailed scorecard is updating from the score provider. Innings totals above are live.</div>'
       : '<div class="note">Scorecard will appear once play begins.</div>');
-  const fallback=(d.innings&&d.innings.length)?'<div class="inncard" style="padding:14px 16px">'+d.innings.map(i=>'<div style="padding:7px 0;display:flex;justify-content:space-between"><span style="color:var(--dim);font-size:13px">'+esc(i.inning)+'</span><b class="innscore" style="font-size:18px">'+esc(String(i.r))+'/'+esc(String(i.w))+'<small>'+esc(i.o==null?'':String(i.o))+(i.o==null||i.o===''?'':' ov')+'</small></b></div>').join('')+'</div>':'';
+  const fallback=(d.innings&&d.innings.length)?'<div class="inncard" style="padding:14px 16px">'+d.innings.map(i=>'<div style="padding:7px 0;display:flex;justify-content:space-between"><span style="color:var(--dim);font-size:13px">'+esc(innLabel(i.inning))+'</span><b class="innscore" style="font-size:18px">'+esc(String(i.r))+'/'+esc(String(i.w))+'<small>'+esc(i.o==null?'':String(i.o))+(i.o==null||i.o===''?'':' ov')+'</small></b></div>').join('')+'</div>':'';
   return '<div class="pane">'+fallback+note+'</div>';
  }
  if(CINN>=SCARD.innings.length)CINN=0;

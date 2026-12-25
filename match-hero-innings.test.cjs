@@ -4,7 +4,7 @@ const start=src.indexOf('function hero(d){'),end=src.indexOf('\nfunction batTabl
 assert(start>0&&end>start,'hero() must be extractable');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const c=vm.createContext({SPORT:'cricket',esc,isLive:d=>d.started&&!d.ended,enrichStrip:()=>''});
-vm.runInContext(src.slice(start,end),c);
+vm.runInContext(src.slice(src.indexOf('function innLabel(raw){'),src.indexOf('function matchCard(m,i){'))+src.slice(start,end),c);
 
 // A cricket hero must carry the innings totals, in the order the match played them.
 let html=c.hero({title:'Australia vs New Zealand',started:true,ended:false,status:'Day 3: Lunch Break - New Zealand trail by 172 runs',

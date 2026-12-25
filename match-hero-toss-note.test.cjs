@@ -4,7 +4,7 @@ const start=src.indexOf('function hero(d){'),end=src.indexOf('\nfunction batTabl
 assert(start>0&&end>start,'hero renderer not found');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const c=vm.createContext({SPORT:'cricket',esc,isLive:d=>d.started&&!d.ended,enrichStrip:()=>''});
-vm.runInContext(src.slice(start,end),c);
+vm.runInContext(src.slice(src.indexOf('function innLabel(raw){'),src.indexOf('function matchCard(m,i){'))+src.slice(start,end),c);
 
 let html=c.hero({title:'Australia Women vs India Women, 1st ODI',status:'Australia Women opt to field',started:true,ended:false,innings:[{inning:'INDW',r:42,w:1,o:8}]});
 assert.ok(html.includes('<div class="status live">In progress</div>'),'the hero leads with the state of play');

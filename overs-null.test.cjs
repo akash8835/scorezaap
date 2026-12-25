@@ -4,7 +4,7 @@ const start=src.indexOf('function hero(d){'),end=src.indexOf('\nfunction batTabl
 assert(start>0&&end>start,'hero() must be extractable');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const c=vm.createContext({SPORT:'cricket',esc,isLive:d=>d.started&&!d.ended,enrichStrip:()=>''});
-vm.runInContext(src.slice(start,end),c);
+vm.runInContext(src.slice(src.indexOf('function innLabel(raw){'),src.indexOf('function matchCard(m,i){'))+src.slice(start,end),c);
 
 // A provider innings can arrive with no over count; the hero must not print "null ov".
 let html=c.hero({title:'Sydney Sixers vs Brisbane Heat, 2nd Match',status:'Live now',started:true,ended:false,

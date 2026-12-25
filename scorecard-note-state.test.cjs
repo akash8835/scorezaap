@@ -24,7 +24,7 @@ function render({ scorecard, detail, innings }) {
     fowBlock: () => '',
     __name: (fn) => fn
   });
-  vm.runInContext(src.slice(start, end), c);
+  vm.runInContext(src.slice(src.indexOf('function innLabel(raw){'),src.indexOf('function matchCard(m,i){')) + src.slice(start, end), c);
   return c.cricScorecard({ innings: innings || [], ...detail });
 }
 

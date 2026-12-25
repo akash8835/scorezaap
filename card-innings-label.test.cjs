@@ -7,11 +7,15 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
 const src = fs.readFileSync('index.js', 'utf8');
+const helperStart = src.indexOf('function innLabel(raw){');
+const helperEnd = src.indexOf('function matchCard(m,i){', helperStart);
+assert.ok(helperStart > 0 && helperEnd > helperStart, 'the shared innings label helper must be extractable');
+const helper = src.slice(helperStart, helperEnd);
 const start = src.indexOf('function matchCard(m,i){');
 const end = src.indexOf('function allMatches(){', start);
 assert.ok(start > 0 && end > start, 'matchCard must be extractable');
 const body = src.slice(start, end);
-assert.ok(body.indexOf('innLabel') > 0, 'card innings label helper missing');
+assert.ok(body.indexOf('innLabel(') > 0, 'card must use the shared innings label helper');
 
 const ctx = {
   esc: (s) => String(s == null ? '' : s),
@@ -22,7 +26,7 @@ const ctx = {
   __name2: (f) => f
 };
 vm.createContext(ctx);
-vm.runInContext(body + '\nthis.matchCard = matchCard;', ctx);
+vm.runInContext(helper + '\n' + body + '\nthis.matchCard = matchCard; this.innLabel = innLabel;', ctx);
 const card = ctx.matchCard;
 
 const cricket = (scores) => ({

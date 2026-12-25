@@ -11,7 +11,7 @@ const src = fs.readFileSync('index.js', 'utf8');
 const start = src.indexOf('function matchCard(m,i){');
 const end = src.indexOf('function szTidyTitle(t){', start);
 assert.ok(start > 0 && end > start, 'matchCard must be extractable');
-const code = src.slice(start, end);
+const code = src.slice(src.indexOf('function innLabel(raw){'),src.indexOf('function matchCard(m,i){')) + src.slice(start, end);
 
 const c = vm.createContext({
   String,
