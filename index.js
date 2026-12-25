@@ -4243,6 +4243,23 @@ function enrichStrip(d){
   return '<div class="estrip">'+items.map(i=>'<span class="echip"><b>'+i[0]+'</b> '+i[1]+'</span>').join('')+'</div>';
  }catch(e){return ''}
 }
+// Innings labels from the board carry the innings number ("UZ 1"). The digit
+// says nothing while a side bats for the first time and next to a score it
+// reads like a run total, so a first innings shows the team alone, a later
+// innings keeps its number, and names ending in digits ("PAKU19 1") are left
+// alone. This match-page script is separate from the board script, so it needs
+// its own copy. No backslash escapes: this code is embedded in a JS string.
+function innLabel(raw){
+ const t=String(raw==null||raw===''?'Score':raw);
+ const sp=t.lastIndexOf(' ');
+ if(sp>0){
+  const tail=t.slice(sp+1);
+  let allDigits=tail.length>0;
+  for(let k=0;k<tail.length;k++){const ch=tail[k];if(ch<'0'||ch>'9'){allDigits=false;break;}}
+  if(allDigits&&Number(tail)===1)return t.slice(0,sp);
+ }
+ return t;
+}
 function hero(d){
  const live=isLive(d);
  let txt=d.status||'',cls='';

@@ -10,6 +10,17 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
 const src = fs.readFileSync('index.js', 'utf8');
+
+// The board and the match page are separate inline scripts, so a helper used in
+// both must be defined in both. A missing definition threw on the match page and
+// left it on the server-rendered fallback.
+const scripts = src.split('const $=s=>document.querySelector(s);').slice(1);
+assert.ok(scripts.length >= 2, 'the board and match-page client scripts must both be found');
+scripts.forEach((body, i) => {
+  if (body.indexOf('innLabel(') < 0) return;
+  assert.ok(body.indexOf('function innLabel(') >= 0, 'client script ' + i + ' uses innLabel without defining it');
+});
+
 const start = src.indexOf('function innLabel(raw){');
 const end = src.indexOf('function matchCard(m,i){', start);
 assert.ok(start > 0 && end > start, 'the shared innings label helper must be extractable');
