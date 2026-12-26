@@ -823,6 +823,21 @@ __name2(cbzExtractMatches, "cbzExtractMatches");
 // Yodhas won by 9 wkts" carried a LIVE badge and a live score). A conclusive
 // result line settles the match; an in-progress line (break, stumps, needs N)
 // still reads as live.
+// The provider flips a cricket fixture to live at the toss. A row with no runs
+// and only the toss wording, before its own start time, has not begun: it stays
+// scheduled so the board shows when it starts instead of a LIVE badge.
+function szCricketTossOnlyUpcoming(m, nowMs) {
+  if (!m || m.status !== "live") return false;
+  if (Array.isArray(m.scores) && m.scores.length) return false;
+  const txt = String(m.statusText || "");
+  if (!/opt(?:ed)? to (?:bat|bowl|field)/i.test(txt)) return false;
+  // A session line ("Day 1: Stumps - New Zealand opt to bowl") is play, not a
+  // pre-match toss, so only a bare toss line counts.
+  if (/day [0-9]|session|stumps|rain|delay|break|drinks|tea|lunch|innings|target|revised/i.test(txt)) return false;
+  const t0 = Date.parse(String(m.start || ""));
+  return Number.isFinite(t0) && Number(nowMs) < t0;
+}
+__name(szCricketTossOnlyUpcoming, 'szCricketTossOnlyUpcoming');
 function szCricketMatchState(state, statusText, start) {
   const st = String(state || "").toLowerCase();
   const txt = String(statusText || "");
@@ -956,6 +971,12 @@ async function fetchCricketCbz(env) {
     const sc = Array.isArray(m.scores) ? m.scores : [];
     const t0 = Date.parse(String(m.start || ""));
     if (m.status === "upcoming" && sc.length && Number.isFinite(t0) && Date.now() >= t0) m.status = "live";
+  }
+  // A toss is not play. The provider marks a fixture live the moment the coin
+  // lands, which put a LIVE badge and no score on a match that had not started
+  // yet. Until its start time passes, a toss-only row stays scheduled.
+  for (const m of out) {
+    if (szCricketTossOnlyUpcoming(m, Date.now())) m.status = "upcoming";
   }
   const rank = /* @__PURE__ */ __name2222222((m) => m.status === "live" ? 0 : m.status === "upcoming" ? 1 : 2, "rank");
   // Keep the newest results in the bounded feed, not the oldest. The

@@ -47,7 +47,7 @@ const c2=vm.createContext({CBZ_IMG:'img/',__name2222222:f=>f,szCbzListOvers:f,__
   cbzFreeList:async()=>payload,cbzFetch:async()=>null});
 vm.runInContext(src.slice(src.indexOf('function szRepairSplicedName'),src.indexOf('__name(szRepairSplicedName')),c2);
 vm.runInContext(src.slice(src.indexOf('var SZ_MATCH_INPROGRESS_TEXT'), src.indexOf('function szMatchFacts(')), c2);
-vm.runInContext(src.slice(src.indexOf('function szCricketMatchState('), src.indexOf('async function cbzFreeList()')), c2);
+vm.runInContext(src.slice(src.indexOf('function szCricketTossOnlyUpcoming(m, nowMs) {'), src.indexOf('async function cbzFreeList()')), c2);
 vm.runInContext(sliceFn('fetchCricketCbz','__name(fetchCricketCbz'),c2);
 (async()=>{
  const out=await c2.fetchCricketCbz({});
