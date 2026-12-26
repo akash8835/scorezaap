@@ -5534,6 +5534,15 @@ function szMatchStatusConclusive(sport, statusText) {
   return true;
 }
 __name(szMatchStatusConclusive, 'szMatchStatusConclusive');
+// Sport-page rows print the board's innings label ("AUS 1") next to the score,
+// where the trailing 1 reads like a run total. A first innings shows the team
+// alone, a later innings keeps its number, and names ending in digits stay.
+function szInnLabel(raw) {
+  const t = String(raw == null || raw === '' ? 'Score' : raw);
+  const m = /^(.*\S)\s+1$/.exec(t);
+  return m ? m[1] : t;
+}
+__name(szInnLabel, 'szInnLabel');
 function szMatchFacts(spec, match, snapshotAt, nowMs) {
   const id = String(match?.id || '');
   const startAt = Date.parse(match?.start || '');
@@ -5920,7 +5929,7 @@ async function szSportPage(sport, env) {
     const href = "/match/" + sport + "/" + encodeURIComponent(m.id);
     // A visitor needs the score and the kick-off time, not the provider's raw
     // status code: this page used to print "TIMED" with nothing else.
-    let score = Array.isArray(m.scores) && m.scores.length ? m.scores.map((s) => ((s.inning ? s.inning + " " : "") + (s.value || "")).trim()).filter(Boolean).join(", ") : "";
+    let score = Array.isArray(m.scores) && m.scores.length ? m.scores.map((s) => ((s.inning ? szInnLabel(s.inning) + " " : "") + (s.value || "")).trim()).filter(Boolean).join(", ") : "";
     // A tennis row printed "2 | 1" with nothing saying whose sets those are.
     if (sport === "tennis" && Array.isArray(m.scores) && m.scores[0]) {
       // Either a single set ("2 | 1") or the games line for each set ("6 6 | 3 1").
