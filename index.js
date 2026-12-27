@@ -5703,10 +5703,32 @@ async function szMatchPersistStates(env, rows, nowMs) {
   for (let i = 0; i < stmts.length; i += 50) await env.DB.batch(stmts.slice(i, i + 50));
 }
 __name(szMatchPersistStates, 'szMatchPersistStates');
+// A finished match whose post write throws used to be retried at the head of
+// the queue on every run, so one failing write starved every later result and
+// nothing was published for hours. A write that failed in the last half hour
+// waits behind fresh items, then is retried once the fresh work is done.
+function szMatchQueue(pending, fails, nowMs, limit = 12) {
+  const rows = Array.isArray(pending) ? pending.slice() : [];
+  const failedAt = (x) => {
+    const f = fails && fails[x.key];
+    const at = Number(f && f.at);
+    return Number.isFinite(at) ? at : null;
+  };
+  const cooling = (x) => {
+    const at = failedAt(x);
+    return at != null && nowMs - at < 30 * 6e4;
+  };
+  const fresh = rows.filter((x) => !cooling(x));
+  const retry = rows.filter(cooling).sort((a, b) => failedAt(a) - failedAt(b));
+  return fresh.concat(retry).slice(0, Math.max(1, Math.trunc(Number(limit) || 12)));
+}
+__name(szMatchQueue, 'szMatchQueue');
 async function szMatchRun(env, nowMs = Date.now()) {
   const work = await szMatchWatchCandidates(env, nowMs, false);
   const { valid, states, sourceStale, bootstrap } = work;
-  const result = { created: 0, sampleSlug: null, staleFeeds: sourceStale, pending: 0, initialized: false };
+  const result = { created: 0, sampleSlug: null, staleFeeds: sourceStale, pending: 0, initialized: false, failures: [] };
+  const failBlob = await szAutoGet(env, 'match_post_failures_v1').catch(() => null);
+  const fails = (failBlob && typeof failBlob.items === 'object' && failBlob.items) || {};
   if (bootstrap) {
     const sample = valid.filter((x) => x.candidate && x.facts).sort((a, b) => b.start - a.start)[0];
     if (sample) {
@@ -5720,19 +5742,24 @@ async function szMatchRun(env, nowMs = Date.now()) {
   }
   const pending = valid.filter((x) => x.candidate && x.facts).sort((a, b) => a.start - b.start);
   result.pending = pending.length;
-  const process = pending.slice(0, 12);
+  const process = szMatchQueue(pending, fails, nowMs, 12);
   const completed = new Set();
   for (const item of process) {
     try {
       const post = await szMatchCreatePost(env, item.facts, nowMs);
       completed.add(item.key);
+      if (fails[item.key]) delete fails[item.key];
       if (post.created) result.created++;
       if (!post.created) {
         try { if (await szMatchReconcilePost(env, item.facts, post)) result.reconciled = (result.reconciled || 0) + 1; }
         catch (e) { console.log('match article reconcile failed', String(e.message || e).slice(0, 120)); }
       }
       if (!result.sampleSlug && post.created) result.sampleSlug = post.slug;
-    } catch (e) { console.log('match article write failed', String(e.message || e).slice(0, 120)); }
+    } catch (e) {
+      const msg = String(e && e.message || e).slice(0, 200);
+      fails[item.key] = { at: nowMs, msg };
+      console.log('match article write failed', String(item.key).slice(0, 80), msg.slice(0, 120));
+    }
   }
   // Verify recorded posts against the latest finished readings and repair any
   // published from a bad snapshot (watch transitions alone miss recoveries).
@@ -5747,6 +5774,10 @@ async function szMatchRun(env, nowMs = Date.now()) {
   }
   const updateRows = valid.filter((x) => (!x.before || x.before.status !== x.status) && (!x.watchCandidate || completed.has(x.key)));
   await szMatchPersistStates(env, updateRows, nowMs);
+  const failKeys = Object.keys(fails);
+  if (failKeys.length > 100) failKeys.sort((a, b) => Number(fails[a] && fails[a].at) - Number(fails[b] && fails[b].at)).slice(0, failKeys.length - 100).forEach((k) => { delete fails[k]; });
+  await szAutoPut(env, 'match_post_failures_v1', { at: nowMs, items: fails });
+  result.failures = Object.keys(fails).sort((a, b) => Number(fails[b] && fails[b].at) - Number(fails[a] && fails[a].at)).slice(0, 5).map((k) => ({ key: k, msg: String(fails[k] && fails[k].msg || '').slice(0, 200), at: new Date(Number(fails[k] && fails[k].at) || nowMs).toISOString() }));
   await szAutoPut(env, 'match_post_watch_v1', { initialized_at: new Date(nowMs).toISOString(), last_run: new Date(nowMs).toISOString() });
   return result;
 }
@@ -6528,6 +6559,7 @@ async function szAutoRun(env) {
       h.match_article_pending = matchRun.pending;
       h.match_article_state = matchRun.initialized ? "baseline_initialized" : matchRun.pending ? "published_or_queued" : "checked";
       h.match_article_stale_feeds = matchRun.staleFeeds;
+      h.match_article_failures = matchRun.failures || [];
     } catch (e) {
       h.errors.push("match blog: " + String(e.message || e).slice(0, 160));
     }
