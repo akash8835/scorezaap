@@ -5671,7 +5671,14 @@ async function szMatchWatchCandidates(env, nowMs, initial) {
     feeds.push({ spec, at, matches: blob.matches });
     for (const match of blob.matches) matches.push({ spec, match, at });
   }
-  const statesRes = await env.DB.prepare(`SELECT match_id,sport,status,event_start FROM sz_match_watch LIMIT 5000`).all();
+  // Read the watch rows that can still matter instead of the first 5000 rows of
+  // a table that only grows. A row outside that arbitrary window looked like a
+  // match never seen, so it was re-processed on every run, and because its
+  // stored status was already "finished" the write that follows changed
+  // nothing: the same matches sat at the head of the queue forever and every
+  // later finish waited behind them.
+  const watchSince = new Date(nowMs - 14 * 24 * 36e5).toISOString();
+  const statesRes = await env.DB.prepare(`SELECT match_id,sport,status,event_start FROM sz_match_watch WHERE event_start >= ? ORDER BY event_start DESC LIMIT 5000`).bind(watchSince).all();
   const states = new Map((Array.isArray(statesRes?.results) ? statesRes.results : []).map((x) => [String(x.match_id), x]));
   const initialMeta = await szAutoGet(env, 'match_post_watch_v1');
   const bootstrap = !initialMeta && states.size === 0;
@@ -5773,6 +5780,7 @@ async function szMatchRun(env, nowMs = Date.now()) {
     } catch (e) { console.log('match article reconcile failed', String(e.message || e).slice(0, 120)); }
   }
   const updateRows = valid.filter((x) => (!x.before || x.before.status !== x.status) && (!x.watchCandidate || completed.has(x.key)));
+  result.debug = { watchRows: states.size, valid: valid.length, candidates: pending.length, processed: process.length, persisted: updateRows.length, completed: completed.size };
   await szMatchPersistStates(env, updateRows, nowMs);
   const failKeys = Object.keys(fails);
   if (failKeys.length > 100) failKeys.sort((a, b) => Number(fails[a] && fails[a].at) - Number(fails[b] && fails[b].at)).slice(0, failKeys.length - 100).forEach((k) => { delete fails[k]; });
@@ -6560,6 +6568,7 @@ async function szAutoRun(env) {
       h.match_article_state = matchRun.initialized ? "baseline_initialized" : matchRun.pending ? "published_or_queued" : "checked";
       h.match_article_stale_feeds = matchRun.staleFeeds;
       h.match_article_failures = matchRun.failures || [];
+      h.match_article_debug = matchRun.debug || null;
     } catch (e) {
       h.errors.push("match blog: " + String(e.message || e).slice(0, 160));
     }
