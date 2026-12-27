@@ -1056,20 +1056,58 @@ function dedupeCricket(list) {
 }
 __name(dedupeCricket, "dedupeCricket");
 __name2(dedupeCricket, "dedupeCricket");
+// cricapi lists `teams` and `teamInfo` in different orders, and its score rows
+// carry the batting side's name in inconsistent casing, sometimes with both
+// names joined ("Team A,Team B"). Pair each short code with the team it names,
+// then label an innings by the side that batted it, so a card reads
+// "JHKD 1 72/8 (9)" instead of "jharkhand vanguard 72/8 (9)".
+function szCricSides(m) {
+  const teams = Array.isArray(m && m.teams) ? m.teams : [];
+  const info = Array.isArray(m && m.teamInfo) ? m.teamInfo : [];
+  const key = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return teams.map((name, i) => {
+    const hit = info.find((x) => x && key(x.name) === key(name)) || info[i] || null;
+    const short = String(hit && hit.shortname || name || "").trim();
+    return { name: String(name || "").trim(), short: short.slice(0, 8), logo: hit && hit.img };
+  });
+}
+__name(szCricSides, 'szCricSides');
+function szCricInnings(scores, sides) {
+  const rows = Array.isArray(scores) ? scores : [];
+  const used = new Set();
+  const count = new Map();
+  return rows.map((x, i) => {
+    const raw = String(x && x.inning || "").replace(/ Inning.*$/, "");
+    const low = raw.toLowerCase();
+    const named = (Array.isArray(sides) ? sides : []).filter((s) => s.name && low.includes(s.name.toLowerCase()));
+    let side = null;
+    if (named.length === 1) side = named[0];
+    else if (named.length > 1) side = named.find((s) => !used.has(s.name)) || named[0];
+    else side = (sides || [])[i % Math.max(1, (sides || []).length)] || null;
+    if (!side) return { inning: raw.slice(0, 50), value: `${x.r}/${x.w} (${x.o})` };
+    used.add(side.name);
+    const n = (count.get(side.name) || 0) + 1;
+    count.set(side.name, n);
+    const label = String(side.short || side.name || "Team").slice(0, 8).trim() || "Team";
+    return { inning: `${label} ${n}`.slice(0, 50), value: `${x.r}/${x.w} (${x.o})` };
+  });
+}
+__name(szCricInnings, 'szCricInnings');
 async function fetchCricket(env) {
   const r = await fetch(`${CRIC_API}/currentMatches?apikey=${env.CRICKETDATA_KEY}&offset=0`);
   const j = await r.json();
   if (!j.data) throw new Error("cricketdata limit or error - keeping stale KV");
   const out = [];
   for (const m of j.data || []) {
-    const scores = (m.score || []).map((x) => ({ inning: (x.inning || "").replace(/ Inning.*$/, ""), value: `${x.r}/${x.w} (${x.o})` }));
+    const sides = szCricSides(m);
+    const scores = szCricInnings(m.score, sides);
     const nm = szRepairSplicedName(m.name);
     out.push({
       id: m.id,
       sport: "cricket",
       title: nm,
-      home: { name: m.teams?.[0] || "", short: (m.teamInfo?.[0]?.shortname || m.teams?.[0] || "").slice(0, 8), logo: m.teamInfo?.[0]?.img },
-      away: { name: m.teams?.[1] || "", short: (m.teamInfo?.[1]?.shortname || m.teams?.[1] || "").slice(0, 8), logo: m.teamInfo?.[1]?.img },
+      home: { name: sides[0]?.name || "", short: sides[0]?.short || "", logo: sides[0]?.logo },
+      away: { name: sides[1]?.name || "", short: sides[1]?.short || "", logo: sides[1]?.logo },
       status: m.matchEnded ? "finished" : m.matchStarted ? "live" : "upcoming",
       statusText: m.status,
       scores,
