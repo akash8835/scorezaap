@@ -3235,7 +3235,7 @@ footer b{color:var(--txt)}
 let DATA={cricket:[],football:[],espn:{}},NEWS=[],TAB='all',HIST=[],PREVSC={};
 try{const _qt=new URLSearchParams(location.search).get('tab');if(_qt&&['all','cricket','football','nba','mlb','nhl','tennis','f1','news'].includes(_qt)){TAB=_qt;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x.dataset.tab===_qt))}}catch(e){}
 let SERIES=[];
-if(window.__BOOT){DATA.cricket=szCleanMatches(__BOOT.cricket||[]);DATA.football=szCleanMatches(__BOOT.football||[]);DATA.espn={};for(const k in (__BOOT.espn||{}))DATA.espn[k]=szCleanMatches(__BOOT.espn[k]);DATA.age=__BOOT.age||null;DATA.stale=__BOOT.stale||null;DATA.fetchedAt=Date.now();NEWS=(__BOOT.news&&__BOOT.news.items)||[]}
+if(window.__BOOT){DATA.cricket=szCleanMatches(__BOOT.cricket||[]);DATA.football=szCleanMatches(__BOOT.football||[]);DATA.espn={};for(const k in (__BOOT.espn||{}))DATA.espn[k]=szCleanMatches(__BOOT.espn[k]);DATA.age=__BOOT.age||null;DATA.stale=__BOOT.stale||null;DATA.why=__BOOT.why||null;DATA.fetchedAt=Date.now();NEWS=(__BOOT.news&&__BOOT.news.items)||[]}
 if(window.__BOOT)SERIES=__BOOT.series||[];
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
@@ -3394,7 +3394,7 @@ async function loadScores(){
  try{
   const r=await fetch('/api/scores',{cache:'no-store'});const j=await r.json();
   DATA.cricket=szCleanMatches(j.cricket||[]);DATA.football=szCleanMatches(j.football||[]);DATA.espn={};for(const k in (j.espn||{}))DATA.espn[k]=szCleanMatches(j.espn[k]);
-  DATA.age=j.age||null;DATA.stale=j.stale||null;DATA.fetchedAt=Date.now();
+  DATA.age=j.age||null;DATA.stale=j.stale||null;DATA.why=j.why||null;DATA.fetchedAt=Date.now();
   if(window.szCelebrate)szCelebrate.home(allMatches().filter(m=>TAB==='all'||TAB===m.sport));
   renderStrip();renderScores();szPaintAge();
  }catch(e){
@@ -3406,7 +3406,7 @@ function szPaintAge(){
  let el=document.getElementById('szAge');
  if(!el){el=document.createElement('p');el.id='szAge';el.style.cssText='font-size:11px;color:var(--dim);margin:6px 0 0';host.appendChild(el)}
  if(!DATA.age||!DATA.fetchedAt){el.textContent='';return}
- const stale=DATA.stale||{};
+ const stale=DATA.stale||{},why=DATA.why||{};
  const all=['cricket','football','nba','mlb','nhl','tennis','f1'];
  const keys=(TAB&&TAB!=='all'&&all.indexOf(TAB)>=0)?[TAB]:all;
  let worst=0,anyStale=false;
@@ -3416,7 +3416,7 @@ function szPaintAge(){
   const since=Math.round((Date.now()-DATA.fetchedAt)/1000);
   const live=Math.max(0,a+since);
   if(live>worst)worst=live;
-  if(stale[k])anyStale=true;
+  if(stale[k]&&why[k]==="provider")anyStale=true;
  }
  const words=worst<90?worst+'s ago':(worst<5400?Math.round(worst/60)+' min ago':Math.round(worst/3600)+'h ago');
  el.textContent=(anyStale?'Saved data, ':'Live board, ')+'updated '+words;
@@ -5856,9 +5856,9 @@ var SZ_LIVE_PARTS = {};
 var SZ_LIVE_TRY = {};
 function szLiveGate(key) { return SZ_LIVE_GATES[key] || 60e3; }
 function szLiveLastGood(cur, snapshot) {
-  if (cur && Array.isArray(cur.matches) && cur.matches.length) return { matches: cur.matches, at: Number(cur.at) || 0, live: false };
-  if (snapshot && Array.isArray(snapshot.matches) && snapshot.matches.length) return { matches: snapshot.matches, at: Number(snapshot.at) || 0, live: false };
-  return { matches: [], at: 0, live: false };
+  if (cur && Array.isArray(cur.matches) && cur.matches.length) return { matches: cur.matches, at: Number(cur.at) || 0, live: false, why: "fetching" };
+  if (snapshot && Array.isArray(snapshot.matches) && snapshot.matches.length) return { matches: snapshot.matches, at: Number(snapshot.at) || 0, live: false, why: "fetching" };
+  return { matches: [], at: 0, live: false, why: "fetching" };
 }
 async function szLivePart(env, key, loader, snapshot) {
   const gate = szLiveGate(key);
@@ -5886,13 +5886,13 @@ async function szLivePart(env, key, loader, snapshot) {
   // window is fresh enough; reusing it is what keeps one upstream call per
   // sport per window no matter how many visitors arrive.
   if (shared && Array.isArray(shared.matches) && shared.at && now - shared.at < gate) {
-    const part = { matches: shared.matches, at: shared.at, live: true };
+    const part = { matches: shared.matches, at: shared.at, live: true, why: "ok" };
     SZ_LIVE_PARTS[key] = part;
     return part;
   }
   const fresh = await Promise.resolve().then(() => loader()).catch(() => null);
   if (Array.isArray(fresh)) {
-    const part = { matches: fresh, at: Date.now(), live: true };
+    const part = { matches: fresh, at: Date.now(), live: true, why: "ok" };
     SZ_LIVE_PARTS[key] = part;
     try { await kv.put(kvKey, JSON.stringify({ matches: fresh, at: part.at }), { expirationTtl: 600 }); } catch (e) {
     }
@@ -5901,7 +5901,7 @@ async function szLivePart(env, key, loader, snapshot) {
   // The provider pushed back. Serve the newest thing we have and say how old it
   // is; the caller marks the part stale so pages can label it.
   const fallback = shared && Array.isArray(shared.matches) && shared.matches.length ? shared : snapshot && Array.isArray(snapshot.matches) ? snapshot : { matches: [], at: 0 };
-  const part = { matches: fallback.matches || [], at: Number(fallback.at) || 0, live: false };
+  const part = { matches: fallback.matches || [], at: Number(fallback.at) || 0, live: false, why: "provider" };
   SZ_LIVE_PARTS[key] = part;
   return part;
 }
@@ -5911,6 +5911,14 @@ function szAgeText(ageSec) {
   if (n < 90) return "updated " + n + "s ago";
   if (n < 5400) return "updated " + Math.round(n / 60) + " min ago";
   return "updated " + Math.round(n / 3600) + "h ago";
+}
+function szFreshLine(stale, why, ageSec) {
+  // Only this isolate's own in-flight fetch is exempt: that snapshot is seconds
+  // old and nothing is wrong upstream. Anything else that is not live - a
+  // provider pushback, or an older caller that sends no reason - keeps the alarm
+  // the Dec 18 fix promised, so no stale reading is ever presented as current.
+  if (stale && why !== "fetching") return "Saved data, " + szAgeText(ageSec) + " - a provider is not answering right now.";
+  return "Live board, " + szAgeText(ageSec) + ".";
 }
 async function szLiveBoard(env) {
   const snapOf = (key) => readKV(env, key, { at: 0, matches: [] }).catch(() => ({ at: 0, matches: [] }));
@@ -5986,15 +5994,17 @@ async function szLiveBoard(env) {
   const parts = { cricket: c, football: f, nba, mlb, nhl, tennis: ten, f1 };
   const age = {};
   const stale = {};
+  const why = {};
   for (const k in parts) {
     age[k] = ageOf(parts[k]);
     stale[k] = parts[k] ? !parts[k].live : true;
+    why[k] = stale[k] ? (parts[k] && parts[k].why === "provider" ? "provider" : "fetching") : "ok";
   }
   return {
     cricket: c.matches, football: f.matches,
     espn: { nba: nba.matches, mlb: mlb.matches, nhl: nhl.matches, tennis: ten.matches, f1: f1.matches },
     updated: { cricket: c.at, football: f.at, live: now },
-    age, stale
+    age, stale, why
   };
 }
 function szSportRowLabel(sport, raw) {
@@ -6016,7 +6026,7 @@ async function szSportPage(sport, env) {
   const boardMatches = sport === "cricket" ? board.cricket : sport === "football" ? board.football : board.espn[boardKey] || [];
   const boardAge = board.age[boardKey];
   const boardStale = board.stale[boardKey];
-  const freshLine = '<p>' + (boardStale ? "Saved data, " + szAgeText(boardAge) + " - a provider is not answering right now." : "Live board, " + szAgeText(boardAge) + ".") + "</p>";
+  const freshLine = '<p>' + szFreshLine(boardStale, (board.why || {})[boardKey], boardAge) + "</p>";
   const szHorizon = Date.now() + 7 * 864e5;
   const matches = (Array.isArray(boardMatches) ? boardMatches : []).filter((m) => !(m && m.status === "upcoming" && m.start && Date.parse(m.start) > szHorizon));
   const title = info[0] + " Live Scores, Fixtures & Results - ScoreZaap";
@@ -6194,7 +6204,8 @@ async function szAuditSchedule(env, path) {
   const ages = [board.age.cricket, board.age.football].filter((x) => x != null);
   const worstAge = ages.length ? Math.max.apply(null, ages) : null;
   const anyStale = board.stale.cricket || board.stale.football;
-  const freshLine = anyStale ? "Saved data, " + szAgeText(worstAge) + " - a provider is not answering right now." : "Live board, " + szAgeText(worstAge) + ".";
+  const worstKey = (board.age.football || 0) > (board.age.cricket || 0) ? "football" : "cricket";
+  const freshLine = szFreshLine(anyStale, (board.why || {})[worstKey], worstAge);
   const rows = [...(c.matches || []).map((m) => ({ ...m, sport: "cricket" })), ...(f.matches || []).map((m) => ({ ...m, sport: "football" }))];
   const archive = path === "/archives";
   const chosen = rows.filter((m) => archive ? m.status === "finished" : m.status !== "finished").sort((a, b) => archive ? Date.parse(b.start || 0) - Date.parse(a.start || 0) : Date.parse(a.start || 0) - Date.parse(b.start || 0));
