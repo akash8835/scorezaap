@@ -133,8 +133,17 @@ def main():
 
     # One path per run, rotating: the free probe service rate-limits quickly, and
     # a single real Indian answer an hour is worth more than three refusals.
+    #
+    # One answer is the whole point of the hour, so a path the free probe cannot
+    # fetch in time falls through to the next path in the rotation once. The
+    # 150 KB /api/scores JSON is the usual culprit: the probe service times out or
+    # 502s on it while the page itself serves fine, and that used to burn the hour
+    # as unmeasured with no Indian signal at all. Falling back keeps /api/scores in
+    # the rotation (it is the live-board path the Dec 18 edge failure broke) without
+    # letting its size cost the measurement.
     hour = time.gmtime().tm_hour % len(PATHS)
-    for path in (PATHS[hour:] + PATHS[:hour])[:1]:
+    answered = False
+    for path in (PATHS[hour:] + PATHS[:hour])[:2]:
         nodes = probe(path)
         result["paths"][path] = nodes
         codes = [v.get("status") for v in nodes.values() if v.get("state") == "answered"]
@@ -143,10 +152,19 @@ def main():
         if fives:
             result["ok"] = False
             result["failures"].append("%s: Indian node returned %s" % (path, ",".join(sorted(set(fives)))))
-        elif not twohundreds:
+            answered = True
+        elif twohundreds:
+            answered = True
+        else:
             result["unmeasured"].append("%s: no Indian node answered (%s)" % (
                 path, ", ".join("%s=%s" % (n, v.get("state")) for n, v in nodes.items())))
+        if answered:
+            break
         time.sleep(1)
+    if answered:
+        # A real Indian answer this run settles the hour; a path the probe service
+        # could not fetch alongside it is not an unknown site state.
+        result["unmeasured"] = []
 
     for path in PATHS:
         d = direct(path)
