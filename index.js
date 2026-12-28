@@ -4468,6 +4468,21 @@ function statsPane(){
   return '<div class="srow"><div class="sval">'+esc(r.home)+'</div><div class="smid"><div class="slabel">'+esc(r.label)+'</div><div class="sbar"><i style="width:'+hp+'%"></i></div></div><div class="sval a">'+esc(r.away)+'</div></div>';
  }).join('')+'</div></div>';
 }
+function footStatusLabel(status) {
+  // The football detail carries the provider's own enum. Printing it raw put
+  // "IN_PLAY" in the Summary and Info rows of a match a reader was watching.
+  const raw = String(status == null ? "" : status).trim();
+  const s = raw.toUpperCase();
+  if (s === "IN_PLAY" || s === "LIVE") return "In progress";
+  if (s === "PAUSED") return "Half-time";
+  if (s === "SUSPENDED") return "Suspended";
+  if (s === "FINISHED") return "Finished";
+  if (s === "AWARDED") return "Awarded";
+  if (s === "POSTPONED") return "Postponed";
+  if (s === "CANCELLED") return "Cancelled";
+  if (s === "TIMED" || s === "SCHEDULED") return "Scheduled";
+  return raw.replace(/_/g, " ");
+}
 function footPanes(d){
  if(CTAB==='Timeline')return timelinePane();
  if(CTAB==='Stats')return statsPane();
@@ -4476,12 +4491,12 @@ function footPanes(d){
   // The Summary used to open on a single Status row and a pointer to another
   // tab. A reader arriving from the board wants the kick-off, the ground and
   // the competition on the tab that opens first; the Info tab keeps the rest.
-  return '<div class="pane fadeup">'+irow('Status',d.status)+irow('Half-time',d.halfTime)+(fin?irow('Full-time',d.fullTime)+irow('Result',d.winner):'')+
+  return '<div class="pane fadeup">'+irow('Status',footStatusLabel(d.status))+irow('Half-time',d.halfTime)+(fin?irow('Full-time',d.fullTime)+irow('Result',d.winner):'')+
   irow('Kick-off',d.date?dtIst(d.date):null)+irow('Venue',d.venue)+irow('Competition',d.competition)+
   '<div class="note">Goal scorers, cards and minute-by-minute events: see the <b>Timeline</b> tab.</div></div>';
  }
  return '<div class="pane fadeup">'+
-  irow('Competition',d.competition)+irow('Stage',d.stage)+(d.matchday?irow('Matchday',d.matchday):'')+irow('Kick-off',d.date?dtIst(d.date):null)+'<div id="wx"></div>'+irow('Venue',d.venue)+irow('Status',d.status)+'</div>';
+  irow('Competition',d.competition)+irow('Stage',d.stage)+(d.matchday?irow('Matchday',d.matchday):'')+irow('Kick-off',d.date?dtIst(d.date):null)+'<div id="wx"></div>'+irow('Venue',d.venue)+irow('Status',footStatusLabel(d.status))+'</div>';
 }
 function espnPanes(d){
  if(CTAB==='Timeline')return timelinePane();

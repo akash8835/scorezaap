@@ -6,7 +6,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
 const src = fs.readFileSync('index.js', 'utf8');
-const start = src.indexOf('function footPanes(d){');
+const start = src.indexOf('function footStatusLabel(status) {');
 const end = src.indexOf('function espnPanes(d){', start);
 assert.ok(start > 0 && end > start, 'footPanes must be extractable');
 const block = src.slice(start, end);
@@ -32,7 +32,7 @@ function load(tab) {
   assert.ok(/Kick-off/.test(html) && /ist:2026-12-20T15:00Z IST/.test(html), 'kick-off belongs on the summary, in IST');
   assert.ok(/Venue/.test(html) && /Sky Stadium/.test(html), 'venue belongs on the summary');
   assert.ok(/Competition/.test(html) && /Eredivisie/.test(html), 'competition belongs on the summary');
-  assert.ok(/Status/.test(html) && /IN_PLAY/.test(html), 'status stays');
+  assert.ok(/Status/.test(html) && /In progress/.test(html), 'status stays, in words a reader understands');
   assert.ok(/Timeline/.test(html), 'the pointer to the timeline stays');
 }
 
