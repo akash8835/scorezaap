@@ -7001,6 +7001,7 @@ var index_default = {
         updated: { cricket: c2.at, football: f2.at, live: liveAt || szBoard.updated.live },
         age: szBoard.age,
         stale: szBoard.stale,
+        why: szBoard.why,
         live: [...c2.matches, ...f2.matches].some((m) => m.status === "live")
       }, 200, { "Cache-Control": "public, max-age=10" });
       if (szCache) {
@@ -7940,7 +7941,7 @@ ${snapshot}${liveSc}` },
       if (tail && tail.length > 6 && !seenSer[tail]) seenSer[tail] = { id: "byname/" + encodeURIComponent(tail), name: tail };
     }
     const seriesItems = Object.values(seenSer).slice(0, 6);
-    const boot = JSON.stringify({ cricket: c.matches, football: f.matches, espn: { nba: nba.matches, mlb: mlb.matches, nhl: nhl.matches, tennis: tennis.matches, f1: f1.matches }, age: szHomeBoard.age, stale: szHomeBoard.stale, news: { items: szNewsSorted().map((p) => ({ title: p.title, desc: p.description, link: "https://scorezaap.tech/news/" + p.slug, source: "ScoreZaap", published: p.published })) }, series: seriesItems }).replace(/</g, "<");
+    const boot = JSON.stringify({ cricket: c.matches, football: f.matches, espn: { nba: nba.matches, mlb: mlb.matches, nhl: nhl.matches, tennis: tennis.matches, f1: f1.matches }, age: szHomeBoard.age, stale: szHomeBoard.stale, why: szHomeBoard.why, news: { items: szNewsSorted().map((p) => ({ title: p.title, desc: p.description, link: "https://scorezaap.tech/news/" + p.slug, source: "ScoreZaap", published: p.published })) }, series: seriesItems }).replace(/</g, "<");
     let page = PAGE.replace("/*__BOOT__*/", "window.__BOOT=" + boot + ";");
     page = page.replace('<div class="tabs" id="tabs">', '<section class="score-intro" aria-label="Scoreboard"><div><span class="kicker">ScoreZaap / Match centre</span><h2>The scoreboard.</h2></div><p>Live scores. Every sport.</p></section><div class="tabs" id="tabs">');
     try {

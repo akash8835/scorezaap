@@ -15,8 +15,11 @@ assert.ok(/why: "fetching"/.test(src), 'last-good while a sibling fetch is in fl
 assert.ok(/why: "provider"/.test(src), 'a provider pushback is marked provider');
 assert.ok(/why: "ok"/.test(src), 'a freshly fetched part is marked ok');
 
-// The board hands the reason to every caller.
+// The board hands the reason to every caller, including the two surfaces that
+// build their own JSON instead of returning the board object.
 assert.ok(/age, stale, why/.test(src), 'the board payload carries why alongside age and stale');
+assert.ok(/why: szBoard\.why,/.test(src), '/api/scores passes why to the page');
+assert.ok(/why: szHomeBoard\.why/.test(src), 'the server-rendered boot payload passes why');
 assert.ok(/DATA\.why=__BOOT\.why\|\|null/.test(src), 'the boot payload carries why to the client');
 assert.ok(/DATA\.why=j\.why\|\|null/.test(src), 'the client poll carries why');
 assert.ok(/if\(stale\[k\]&&why\[k\]==="provider"\)anyStale=true;/.test(src), 'the age line only turns amber for a real pushback');
