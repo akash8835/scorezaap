@@ -22,7 +22,7 @@ assert.ok(/why: szBoard\.why,/.test(src), '/api/scores passes why to the page');
 assert.ok(/why: szHomeBoard\.why/.test(src), 'the server-rendered boot payload passes why');
 assert.ok(/DATA\.why=__BOOT\.why\|\|null/.test(src), 'the boot payload carries why to the client');
 assert.ok(/DATA\.why=j\.why\|\|null/.test(src), 'the client poll carries why');
-assert.ok(/if\(stale\[k\]&&why\[k\]==="provider"\)anyStale=true;/.test(src), 'the age line only turns amber for a real pushback');
+assert.ok(/if\(stale\[k\]&&\(why\[k\]!=="fetching"\|\|live>180\)\)anyStale=true;/.test(src), 'the age line turns amber for a real pushback or a snapshot past the young bound');
 
 const start = src.indexOf('function szAgeText(ageSec) {');
 const end = src.indexOf('async function szLiveBoard(env) {', start);
@@ -39,6 +39,11 @@ assert.equal(line(false, 'ok', 240), 'Live board, updated 4 min ago.');
 // age without being told the provider is down.
 assert.equal(line(true, 'fetching', 40), 'Live board, updated 40s ago.');
 assert.equal(line(true, 'fetching', 95), 'Live board, updated 2 min ago.');
+assert.equal(line(true, 'fetching', 180), 'Live board, updated 3 min ago.');
+
+// Past the young bound even our own fetch is old enough to warn about: an
+// in-flight marker must never hide a board that has stopped refreshing.
+assert.equal(line(true, 'fetching', 204), 'Saved data, updated 3 min ago - a provider is not answering right now.');
 
 // A provider that pushed back still gets the Dec 18 disclosure.
 assert.equal(line(true, 'provider', 40), 'Saved data, updated 40s ago - a provider is not answering right now.');
@@ -47,4 +52,4 @@ assert.equal(line(true, 'provider', 400), 'Saved data, updated 7 min ago - a pro
 // An older caller with no reason keeps the alarm rather than silently clearing it.
 assert.equal(line(true, undefined, 400), 'Saved data, updated 7 min ago - a provider is not answering right now.');
 
-console.log('freshness reason: 8 cases passed');
+console.log('freshness reason: 10 cases passed');

@@ -3416,7 +3416,7 @@ function szPaintAge(){
   const since=Math.round((Date.now()-DATA.fetchedAt)/1000);
   const live=Math.max(0,a+since);
   if(live>worst)worst=live;
-  if(stale[k]&&why[k]==="provider")anyStale=true;
+  if(stale[k]&&(why[k]!=="fetching"||live>180))anyStale=true;
  }
  const words=worst<90?worst+'s ago':(worst<5400?Math.round(worst/60)+' min ago':Math.round(worst/3600)+'h ago');
  el.textContent=(anyStale?'Saved data, ':'Live board, ')+'updated '+words;
@@ -5913,11 +5913,12 @@ function szAgeText(ageSec) {
   return "updated " + Math.round(n / 3600) + "h ago";
 }
 function szFreshLine(stale, why, ageSec) {
-  // Only this isolate's own in-flight fetch is exempt: that snapshot is seconds
-  // old and nothing is wrong upstream. Anything else that is not live - a
-  // provider pushback, or an older caller that sends no reason - keeps the alarm
-  // the Dec 18 fix promised, so no stale reading is ever presented as current.
-  if (stale && why !== "fetching") return "Saved data, " + szAgeText(ageSec) + " - a provider is not answering right now.";
+  // Only this isolate's own in-flight fetch is exempt, and only while its
+  // snapshot is still young: that data is a few seconds old and nothing is wrong
+  // upstream. A snapshot that old and still not refreshed warns like any other,
+  // and a provider pushback (or an older caller that sends no reason) always
+  // keeps the alarm the Dec 18 fix promised, so nothing stale reads as current.
+  if (stale && (why !== "fetching" || Number(ageSec) > 180)) return "Saved data, " + szAgeText(ageSec) + " - a provider is not answering right now.";
   return "Live board, " + szAgeText(ageSec) + ".";
 }
 async function szLiveBoard(env) {
