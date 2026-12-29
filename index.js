@@ -4269,7 +4269,7 @@ async function setupBell(){
 }
 setupBell();
 
-let DETAIL=null,SQUADS=null,SCARD=null,TIMELINE=null,COMM=null,STATS=null,GRAPHS=null,CTAB=null,CINN=0,ENDED=true;
+let DETAIL=null,SQUADS=null,SCARD=null,SCARD_LAG=false,TIMELINE=null,COMM=null,STATS=null,GRAPHS=null,CTAB=null,CINN=0,ENDED=true;
 function dt(t){if(!t)return null;try{const s=String(t);return new Date(s.endsWith('Z')?s:s+'Z').toLocaleString('en-IN',{weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true})}catch(e){return String(t)}}
 function dtIst(t){if(!t)return null;try{const s=String(t);return new Date(s.endsWith('Z')?s:s+'Z').toLocaleString('en-IN',{timeZone:'Asia/Kolkata',weekday:'short',day:'numeric',month:'short',hour:'numeric',minute:'2-digit',hour12:true})+' IST'}catch(e){return String(t)}}
 function tabs(list){return '<div class="htab">'+list.map(t=>'<button data-t="'+t+'" class="'+(CTAB===t?'on':'')+'">'+t+'</button>').join('')+'</div>'}
@@ -4377,6 +4377,15 @@ function innChipLabel(innings,x){
  const suffix=n===1?'st':(n===2?'nd':(n===3?'rd':'th'));
  return team+' '+n+suffix;
 }
+function scardNext(prev, j) {
+  // The provider's scorecard can lag the board totals, and the server then sends
+  // scorecard:null with scorecardStale:true instead of mixing old batting figures
+  // with newer totals. Clearing the pane on every such poll made the table vanish
+  // and come back on a live match, so keep the last table and label its age.
+  if (j && j.scorecard) return { scard: j.scorecard, lag: false };
+  if (j && j.scorecardStale && prev) return { scard: prev, lag: true };
+  return { scard: null, lag: false };
+}
 function cricScorecard(d){
  if(!SCARD||!SCARD.innings||!SCARD.innings.length){
   // An empty scorecard object used to read as "play has not started", so a live
@@ -4396,7 +4405,8 @@ function cricScorecard(d){
  if(CINN>=SCARD.innings.length)CINN=0;
  const inn=SCARD.innings[CINN];
  const chips='<div class="chips">'+SCARD.innings.map((i,x)=>'<button class="chip '+(CINN===x?'on':'')+'" data-inn="'+x+'">'+esc(innChipLabel(SCARD.innings,x))+'</button>').join('')+'</div>';
- return '<div class="pane fadeup">'+chips+
+ const lagNote=SCARD_LAG?'<div class="note">This table is the last scorecard the provider sent; the innings totals above are newer.</div>':'';
+ return '<div class="pane fadeup">'+lagNote+chips+
  '<div class="inncard"><div class="innhead"><span class="innteam"><a href="/team/cricket/'+encodeURIComponent(inn.team)+'">'+esc(inn.team)+'</a></span><span class="innscore">'+inn.runs+'/'+inn.wkts+'<small>'+esc(inn.overs==null?'':String(inn.overs))+(inn.overs==null||inn.overs===''?'':' ov')+'</small></span></div>'+
  batTable(inn)+bowlTable(inn)+fowBlock(inn)+'</div></div>';
 }
@@ -4579,12 +4589,12 @@ var MATCH_LOADING=false;
 async function load(first){
  if(MATCH_LOADING)return;MATCH_LOADING=true;
  try{
-  if(first){try{const c=sessionStorage.getItem('md_'+SPORT+'_'+MID);if(c){const p=JSON.parse(c);if(Date.now()-p.at<120e3&&p.j&&!p.j.error){DETAIL=p.j.detail;SQUADS=p.j.squads||null;SCARD=p.j.scorecard||null;TIMELINE=p.j.timeline||null;COMM=p.j.commentary||null;STATS=p.j.stats||null;GRAPHS=p.j.graphs||null;ENDED=!isLive(DETAIL);render()}}}catch(e){}}
+  if(first){try{const c=sessionStorage.getItem('md_'+SPORT+'_'+MID);if(c){const p=JSON.parse(c);if(Date.now()-p.at<120e3&&p.j&&!p.j.error){DETAIL=p.j.detail;SQUADS=p.j.squads||null;SCARD=p.j.scorecard||null;SCARD_LAG=false;TIMELINE=p.j.timeline||null;COMM=p.j.commentary||null;STATS=p.j.stats||null;GRAPHS=p.j.graphs||null;ENDED=!isLive(DETAIL);render()}}}catch(e){}}
   const r=await fetch('/api/match?sport='+SPORT+'&id='+encodeURIComponent(MID));
   const j=await r.json();
   if(j.error){$('#app').innerHTML='<div class="err">'+esc(j.error)+'<br><a class="retry" href="/">\u2190 Back to scores</a></div>';return}
   if(window.szCelebrate)szCelebrate.detail(SPORT,MID,j);
-  DETAIL=j.detail;SQUADS=j.squads||null;SCARD=j.scorecard||null;TIMELINE=j.timeline||null;COMM=j.commentary||null;STATS=j.stats||null;GRAPHS=j.graphs||null;
+  DETAIL=j.detail;SQUADS=j.squads||null;{const sn=scardNext(SCARD,j);SCARD=sn.scard;SCARD_LAG=sn.lag;}TIMELINE=j.timeline||null;COMM=j.commentary||null;STATS=j.stats||null;GRAPHS=j.graphs||null;
   ENDED=!isLive(DETAIL);
   $('#ref').innerHTML=ENDED?'':'<span class="rdot"></span><span class="rtxt">Auto-refreshing</span>';
   render();

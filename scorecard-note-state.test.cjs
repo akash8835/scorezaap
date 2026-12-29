@@ -16,6 +16,7 @@ assert.ok(start > 0 && end > start, 'cricScorecard must be extractable');
 function render({ scorecard, detail, innings }) {
   const c = vm.createContext({
     SCARD: scorecard,
+    SCARD_LAG: false,
     CINN: 0,
     esc: (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch])),
     innChipLabel: (list, x) => String((list[x] || {}).team || ''),
