@@ -75,16 +75,18 @@ assert.ok(src.includes('szSnapshotAgeLabel(x.snapshot_at, pubMs)'), 'each feed i
 
 // ---- 3. sport hub "right now" line --------------------------------------
 const liveRow = { status: 'live', title: 'Australia vs New Zealand, 3rd Test', statusText: 'Day 5: 2nd Session', scores: [{ value: '228/10 (75.4)' }] };
-const soonRow = { status: 'upcoming', title: 'Perth Glory FC vs Brisbane Roar FC', start: '2026-12-30T08:40:00Z', scores: [] };
+const soonRow = { status: 'upcoming', title: 'Perth Glory FC vs Brisbane Roar FC', start: new Date(Date.now() + 3 * 36e5).toISOString(), scores: [] };
+const postponedRow = { status: 'upcoming', title: 'Wellington Phoenix at Melbourne Victory', statusText: 'Postponed', start: '2026-12-29T05:15:00Z', scores: [] };
 const doneRow = { status: 'finished', title: 'Otago vs Wellington, 5th Match', statusText: 'Wellington won by 5 wkts', start: '2026-12-30T03:20:00Z', scores: [{ value: '156/9 (20)' }, { value: '158/5 (18.1)' }] };
 
-const hub = c.szSportNowLine([liveRow, soonRow, doneRow]);
+const hub = c.szSportNowLine([liveRow, soonRow, postponedRow, doneRow]);
+assert.ok(!/Postponed/.test(hub) && !/Wellington Phoenix/.test(hub), 'a postponed fixture with a past kick-off is not "next up"');
 assert.ok(hub.startsWith('<p>') && hub.endsWith('</p>'), 'the line is a paragraph');
 assert.ok(hub.includes('1 match is live: Australia vs New Zealand, 3rd Test (Day 5: 2nd Session)'), 'says what is live now');
-assert.ok(/next up Perth Glory FC vs Brisbane Roar FC at .+ IST/.test(hub), 'and what comes next, in IST');
+assert.ok(/Next up Perth Glory FC vs Brisbane Roar FC at .+ IST/.test(hub), 'and what comes next, in IST, as its own sentence');
 
 const quiet = c.szSportNowLine([doneRow]);
-assert.ok(quiet.includes('no match is in play right now; the latest result is Otago vs Wellington, 5th Match 156/9 (20)'), 'a quiet hub leads with the latest result');
+assert.ok(quiet.includes('No match is in play right now; the latest result is Otago vs Wellington, 5th Match 156/9 (20)'), 'a quiet hub leads with the latest result');
 assert.ok(quiet.includes('Wellington won by 5 wkts'), 'and keeps the provider result text');
 
 assert.equal(c.szSportNowLine([]), '', 'nothing to say on an empty board');

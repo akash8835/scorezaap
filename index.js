@@ -6114,7 +6114,9 @@ function szSportNowLine(matches) {
     const nm = name(lead);
     bits.push(live.length + (live.length === 1 ? " match is live" : " matches are live") + (nm ? ": " + nm + (st ? " (" + st + ")" : "") : ""));
   }
-  const soon = rows.filter((m) => m && m.status === "upcoming" && m.start).sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
+  // Only a fixture that has not started yet can be "next up": the board keeps a
+  // postponed match in the upcoming list with its original past kick-off.
+  const soon = rows.filter((m) => m && m.status === "upcoming" && m.start && Date.parse(m.start) > Date.now() && !/postpon/i.test(String(m.statusText || ""))).sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
   if (soon) {
     const when = szMatchDateTime(soon.start);
     bits.push("next up " + name(soon) + (when ? " at " + when + " IST" : ""));
@@ -6127,7 +6129,9 @@ function szSportNowLine(matches) {
       bits.push("no match is in play right now; the latest result is " + name(last) + (sc ? " " + sc : "") + (last.statusText ? " (" + last.statusText + ")" : ""));
     }
   }
-  return bits.length ? "<p>" + szBlogEsc(bits.join(". ")) + ".</p>" : "";
+  // Each part starts a sentence in the rendered line, so capitalise it.
+  const sentence = bits.map((x) => x.charAt(0).toUpperCase() + x.slice(1)).join(". ");
+  return sentence ? "<p>" + szBlogEsc(sentence) + ".</p>" : "";
 }
 async function szSportPage(sport, env) {
   const info = SZ_SPORTS[sport];
