@@ -5037,7 +5037,8 @@ async function load(){
  const app=document.getElementById('app');
  try{
   const r=await fetch('/api/scores',{cache:'no-store'});const j=await r.json();
-  const lists={cricket:j.cricket||[],football:j.football||[],nba:j.nba||[],mlb:j.mlb||[],nhl:j.nhl||[],tennis:j.tennis||[],f1:j.f1||[]};
+  const E=j.espn||{};
+  const lists={cricket:j.cricket||[],football:j.football||[],nba:E.nba||[],mlb:E.mlb||[],nhl:E.nhl||[],tennis:E.tennis||[],f1:E.f1||[]};
   const arr=lists[TSP]||[];
   const q=TN.toLowerCase();
   const ms=arr.filter(m=>{const ns=[m.home&&m.home.name,m.home&&m.home.short,m.away&&m.away.name,m.away&&m.away.short].filter(Boolean).map(x=>String(x).toLowerCase());return ns.indexOf(q)>=0});
@@ -5045,7 +5046,7 @@ async function load(){
   if(!ms.length){app.innerHTML='<div class="hero"><div><h2>'+esc(TN)+'</h2><div class="meta">No recent or upcoming matches found for this team on ScoreZaap right now.</div></div></div>';return}
   const live=ms.filter(m=>m.status==='live'),up=ms.filter(m=>m.status==='upcoming').sort((a,b)=>new Date(a.start||0)-new Date(b.start||0)),fin=ms.filter(m=>m.status==='finished').sort((a,b)=>new Date(b.start||0)-new Date(a.start||0));
   let h='<div class="hero"><div><h2>'+esc(TN)+'</h2><div class="role">'+esc(TSP)+'</div><div class="meta">'+live.length+' live \xB7 '+up.length+' upcoming \xB7 '+fin.length+' recent</div></div></div>';
-  const row=m=>{const sc=(m.scores||[]).map(s=>esc(s.value)).join(' \xB7 ');const t=m.status==='upcoming'?dtm(m.start):(m.statusText||m.status||'');return '<a class="mrow" href="/match/'+TSP+'/'+encodeURIComponent(m.id)+'"><div class="mt1">'+esc(m.home&&(m.home.short||m.home.name)||'')+' vs '+esc(m.away&&(m.away.short||m.away.name)||'')+(m.status==='live'?'<span class="lv">LIVE</span>':'')+'</div>'+(sc?'<div class="msc">'+sc+'</div>':'')+'<div class="mm2">'+esc(t)+(m.venue?' \xB7 '+esc(m.venue):'')+'</div></a>'};
+  const row=m=>{const sc=(m.scores||[]).map(s=>esc(s.value)).join(' \xB7 ');const t=m.status==='upcoming'?dtm(m.start):(m.sport==='football'&&/^finished$/i.test(m.statusText||'')?'FT':(m.statusText||m.status||''));return '<a class="mrow" href="/match/'+TSP+'/'+encodeURIComponent(m.id)+'"><div class="mt1">'+esc(m.home&&(m.home.short||m.home.name)||'')+' vs '+esc(m.away&&(m.away.short||m.away.name)||'')+(m.status==='live'?'<span class="lv">LIVE</span>':'')+'</div>'+(sc?'<div class="msc">'+sc+'</div>':'')+'<div class="mm2">'+esc(t)+(m.venue?' \xB7 '+esc(m.venue):'')+'</div></a>'};
   const sect=(t,l)=>l.length?'<div class="sect">'+t+'</div>'+l.map(row).join(''):'';
   h+=sect('Live now',live)+sect('Upcoming',up)+sect('Recent results',fin.slice(0,20));
   app.innerHTML=h;
