@@ -5484,6 +5484,14 @@ function szFeedSnapshotFresh(blobAt, seenAt, nowMs, maxAgeMs) {
   return age >= -5 * 6e4 && age <= limit;
 }
 __name(szFeedSnapshotFresh, 'szFeedSnapshotFresh');
+// A four-day or Test cricket match can start five days before it ends. The
+// 72-hour start window measured from the build time dropped both CSA four-day
+// matches that finished on 30 Dec from that night's roundup, even though they
+// had just ended and nothing else listed them. Cricket looks back a week; the
+// other sports keep the 72 hours, which is what keeps old snapshot rows out.
+function szDailyStartWindowHours(sport) {
+  return sport === "cricket" ? 7 * 24 : 72;
+}
 async function szDailyPublish(env, nowMs = Date.now()) {
   await szDailyEnsureSchema(env);
   const day = szDailyDate(nowMs);
@@ -5514,10 +5522,10 @@ async function szDailyPublish(env, nowMs = Date.now()) {
   for (const p of Array.isArray(priorPosts?.results) ? priorPosts.results : []) {
     try { for (const x of JSON.parse(p.results_json || '{}').results || []) if (x.id) seen.add(String(x.id)); } catch (e) {}
   }
-  const earliest = nowMs - 72 * 36e5;
   const results = [];
   const localSeen = new Set();
   for (const { spec, match: m, snapshotAt } of sourceMatches) {
+    const earliest = nowMs - szDailyStartWindowHours(spec.sport) * 36e5;
     const id = String(m?.id || '');
     const startAt = Date.parse(m?.start || '');
     if (!id || seen.has(id) || localSeen.has(id) || String(m?.status || '').toLowerCase() !== 'finished' || !Number.isFinite(startAt) || startAt < earliest || startAt > nowMs + 5 * 6e4) continue;
@@ -5583,7 +5591,7 @@ function szDailyPostPage(post) {
     const age = szSnapshotAgeLabel(x.snapshot_at, pubMs);
     return szBlogEsc(x.label) + ' (' + szBlogEsc(szDailyTimeLabel(x.snapshot_at)) + (age ? ', ' + szBlogEsc(age) : '') + ')';
   }).join('; ') : 'none';
-  let body = '<section><h2>How this roundup was made</h2><p>This edition lists newly observed matches marked finished in ScoreZaap score snapshots, with event starts limited to the previous 72 hours. Results already published in recent roundups are not repeated. It repeats recorded scores and status; it does not add match commentary or infer facts beyond those records. The feed is a snapshot and providers may correct scores. A quiet feed keeps the last data its provider sent, so the age beside each one below is how old that data was when this edition was built.</p><p>Feed snapshots used: ' + sourceLine + '.</p></section>';
+  let body = '<section><h2>How this roundup was made</h2><p>This edition lists newly observed matches marked finished in ScoreZaap score snapshots, with event starts limited to the previous 72 hours, or the previous week for cricket, whose matches can run for several days. Results already published in recent roundups are not repeated. It repeats recorded scores and status; it does not add match commentary or infer facts beyond those records. The feed is a snapshot and providers may correct scores. A quiet feed keeps the last data its provider sent, so the age beside each one below is how old that data was when this edition was built.</p><p>Feed snapshots used: ' + sourceLine + '.</p></section>';
   if (!groups.size) {
     body += '<section><h2>No new final scores in this snapshot</h2><p>No new completed results were available to add from the ScoreZaap score feeds at publication time. Earlier results are kept in their own dated posts rather than repeated here.</p></section>';
   } else {
