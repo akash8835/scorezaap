@@ -265,6 +265,15 @@ function szFootStatusWord(status, compact) {
   if (s === "POSTPONED" || s === "SUSPENDED" || s === "CANCELLED" || s === "AWARDED") return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
   return raw;
 }
+// The football provider's status enum also reached the stored roundup text: a
+// Primeira Liga row read "3 - 1 · Primeira Liga · FINISHED" next to ESPN rows
+// that read FT. The word is normalised when a roundup is built and again when
+// it is rendered, so the editions already published say the same thing.
+function szDailyStatusWord(sport, text) {
+  const raw = String(text == null ? "" : text).trim();
+  if (!raw) return "";
+  return sport === "football" ? (szFootStatusWord(raw, true) || raw) : raw;
+}
 // ESPN's soccer summary carries no winner field, so a finished match showed
 // "Full-time \xB7 Draw" whatever the scoreline (Panama at Peru 4-0, 2026-12-10).
 // Take it from the header score, with a shootout as the tiebreak.
@@ -5517,7 +5526,7 @@ async function szDailyPublish(env, nowMs = Date.now()) {
     if (!scores.length && m.homeScore != null && m.awayScore != null) scores.push(String(m.homeScore).slice(0, 32) + ' - ' + String(m.awayScore).slice(0, 32));
     if (!scores.length) continue;
     localSeen.add(id);
-    results.push({ id: id.slice(0, 140), sport: spec.sport, sport_label: spec.label, title: String(m.title || '').slice(0, 240), competition: String(m.series || m.matchType || '').slice(0, 140), status_text: String(m.statusText || 'Finished').slice(0, 180), start: new Date(startAt).toISOString(), scores: scores.slice(0, 4), snapshot_at: new Date(snapshotAt).toISOString() });
+    results.push({ id: id.slice(0, 140), sport: spec.sport, sport_label: spec.label, title: String(m.title || '').slice(0, 240), competition: String(m.series || m.matchType || '').slice(0, 140), status_text: szDailyStatusWord(spec.sport, m.statusText || 'Finished').slice(0, 180), start: new Date(startAt).toISOString(), scores: scores.slice(0, 4), snapshot_at: new Date(snapshotAt).toISOString() });
   }
   results.sort((a, b) => Date.parse(b.start) - Date.parse(a.start) || a.sport.localeCompare(b.sport));
   const labels = sources.map((x) => x.label);
@@ -5582,7 +5591,7 @@ function szDailyPostPage(post) {
       body += '<section><h2>' + szBlogEsc(label) + ' results</h2><ul>' + items.map((x) => {
         const matchUrl = '/match/' + encodeURIComponent(x.sport) + '/' + encodeURIComponent(x.id);
         const score = x.scores.map((s) => szBlogEsc(s)).join(' · ');
-        const detail = [x.competition, x.status_text].filter(Boolean).map((s) => szBlogEsc(s)).join(' · ');
+        const detail = [x.competition, szDailyStatusWord(x.sport, x.status_text)].filter(Boolean).map((s) => szBlogEsc(s)).join(' · ');
         return '<li><a href="' + szBlogEsc(matchUrl) + '">' + szBlogEsc(x.title) + '</a><p><strong>' + score + '</strong>' + (detail ? ' <span>· ' + detail + '</span>' : '') + '</p><time datetime="' + szBlogEsc(x.start) + '">' + szBlogEsc(szDailyTimeLabel(x.start)) + ' IST</time></li>';
       }).join('') + '</ul></section>';
     }
