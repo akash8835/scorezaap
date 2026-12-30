@@ -6,6 +6,12 @@ const ssrEsc=x=>String(x==null?'':x).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt
 // The site's own IST formatter, so the test fails if the header stops using it.
 const szDailyTimeLabel=iso=>{const d=new Date(iso);return Number.isFinite(d.getTime())?new Intl.DateTimeFormat('en-IN',{timeZone:'Asia/Kolkata',dateStyle:'medium',timeStyle:'short'}).format(d):''};
 const c=vm.createContext({ssrEsc,szDailyTimeLabel,console});
+// matchSSR now labels football statuses through this helper, so it has to be
+// in the context with it.
+const hStart=src.indexOf('function szFootStatusWord(status, compact) {');
+const hEnd=src.indexOf('\n}\n',hStart)+3;
+assert(hStart>0&&hEnd>hStart,'szFootStatusWord() must be extractable');
+vm.runInContext(src.slice(hStart,hEnd),c);
 vm.runInContext(src.slice(start,end),c);
 
 // The server-rendered header used to print the provider's raw ISO stamp.

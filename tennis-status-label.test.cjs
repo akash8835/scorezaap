@@ -4,6 +4,11 @@ const dot = ' \xB7 ';
 
 function load(startMarker, endMarker) {
   const c = vm.createContext({});
+  // szSportRowLabel labels football rows through szFootStatusWord, so every
+  // slice that contains it needs the helper defined first.
+  const hStart = src.indexOf('function szFootStatusWord(status, compact) {');
+  const hEnd = src.indexOf('\n}\n', hStart) + 3;
+  vm.runInContext(src.slice(hStart, hEnd), c);
   vm.runInContext(src.slice(src.indexOf(startMarker), src.indexOf(endMarker)), c);
   return c;
 }

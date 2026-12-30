@@ -250,6 +250,21 @@ function szMatchStatusLabel(text) {
   if (/^(ft|finished|aet|pen|full ?time)$/i.test(t)) return "Final";
   return t;
 }
+// The football provider's own status enum reached server-rendered text: a
+// finished match page opened on "FINISHED - Championship - 29 Dec 2026" and the
+// results list read "3 - 1 · FINISHED", while every card and the hydrated
+// header already said FT / Full-time. Crawlers and first paint get words too.
+function szFootStatusWord(status, compact) {
+  const raw = String(status == null ? "" : status).trim();
+  if (!raw) return "";
+  const s = raw.toUpperCase().replace(/[\s-]+/g, "_");
+  if (s === "FINISHED" || s === "FT" || s === "AET" || s === "FT_PENS" || s === "FULL_TIME" || s === "STATUS_FINAL") return compact ? "FT" : "Finished";
+  if (s === "IN_PLAY" || s === "LIVE" || s === "STATUS_IN_PROGRESS") return "In progress";
+  if (s === "PAUSED" || s === "HALF_TIME" || s === "HT" || s === "STATUS_HALFTIME") return "Half-time";
+  if (s === "TIMED" || s === "SCHEDULED" || s === "STATUS_SCHEDULED") return "Scheduled";
+  if (s === "POSTPONED" || s === "SUSPENDED" || s === "CANCELLED" || s === "AWARDED") return raw.charAt(0).toUpperCase() + raw.slice(1).toLowerCase();
+  return raw;
+}
 // ESPN's soccer summary carries no winner field, so a finished match showed
 // "Full-time \xB7 Draw" whatever the scoreline (Panama at Peru 4-0, 2026-12-10).
 // Take it from the header score, with a shootout as the tiebreak.
@@ -5206,7 +5221,7 @@ function matchSSR(sport, j) {
   // without JS sees - kept printing the provider's toss text, which reads like
   // a match that has not begun. Same rule in both places. No backslash
   // escapes beyond the patterns below: this code is embedded in a JS string.
-  let statusText = d.status;
+  let statusText = sport === "football" ? szFootStatusWord(d.status) : d.status;
   if (sport === "cricket" && d.started && !d.ended && (Array.isArray(d.innings) ? d.innings : []).some((i) => Number(i && i.r) > 0 || Number(i && i.w) > 0) && /opt(?:ed)? to (?:bowl|bat|field)/i.test(String(d.status || "")) && !/day [0-9]|session|innings break|stumps|drinks|rain|delay|revised|target/i.test(String(d.status || ""))) statusText = "In progress";
   if (statusText) meta.push(statusText);
   if (d.matchType) meta.push(d.matchType);
@@ -6036,6 +6051,9 @@ async function szLiveBoard(env) {
 function szSportRowLabel(sport, raw) {
   const t = String(raw || "");
   if (/^(TIMED|SCHEDULED)$/i.test(t)) return "Scheduled";
+  // Football rows carried the provider enum ("3 - 1 · FINISHED") next to
+  // every result. The card pills already say FT, so the compact row does too.
+  if (sport === "football") return szFootStatusWord(t, true);
   if (sport !== "tennis") return t;
   return t.split(" \xB7 ").map((part) => {
     const set = /^([1-5])(st|nd|rd|th)$/i.exec(part.trim());
