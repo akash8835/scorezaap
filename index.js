@@ -6103,7 +6103,7 @@ function szSportRowLabel(sport, raw) {
 // A hub page opened on a bare list of rows. Say what is happening right now
 // and what comes next, from the same snapshot the list is built from - it adds
 // no facts the snapshot does not already carry.
-function szSportNowLine(matches) {
+function szSportNowLine(matches, sport) {
   const rows = Array.isArray(matches) ? matches : [];
   const name = (m) => String(m && (m.title || (((m.home && (m.home.name || m.home.short)) || "") + " vs " + ((m.away && (m.away.name || m.away.short)) || ""))) || "").trim();
   const bits = [];
@@ -6134,8 +6134,11 @@ function szSportNowLine(matches) {
     const done = rows.filter((m) => m && m.status === "finished").sort((a, b) => Date.parse(b.start || 0) - Date.parse(a.start || 0));
     const last = done[0];
     if (last && name(last)) {
-      const sc = (last.scores || []).map((x) => x && x.value).filter(Boolean).join(" \xB7 ");
-      bits.push("no match is in play right now; the latest result is " + name(last) + (sc ? " " + sc : "") + (last.statusText ? " (" + last.statusText + ")" : ""));
+      // Tennis rows carry set-by-set games ("7 4 6 | 6 6 3"), which reads as
+      // noise in a sentence, so the quiet hub names the result without it.
+      const tennis = String(sport || "") === "tennis";
+      const sc = tennis ? "" : (last.scores || []).map((x) => x && x.value).filter(Boolean).join(" \xB7 ");
+      bits.push("no match is in play right now; the latest result is " + name(last) + (sc ? " " + sc : "") + (!tennis && last.statusText ? " (" + last.statusText + ")" : ""));
     }
   }
   // Each part starts a sentence in the rendered line, so capitalise it.
@@ -6153,7 +6156,7 @@ async function szSportPage(sport, env) {
   const freshLine = '<p>' + szFreshLine(boardStale, (board.why || {})[boardKey], boardAge) + "</p>";
   const szHorizon = Date.now() + 7 * 864e5;
   const matches = (Array.isArray(boardMatches) ? boardMatches : []).filter((m) => !(m && m.status === "upcoming" && m.start && Date.parse(m.start) > szHorizon));
-  const nowLine = szSportNowLine(matches);
+  const nowLine = szSportNowLine(matches, sport);
   const title = info[0] + " Live Scores, Fixtures & Results - ScoreZaap";
   const desc = "Follow " + info[0] + " live scores, fixtures, results and sports news on ScoreZaap. " + { cricket: "Read scorecards, overs and run rates.", football: "Follow goals, match status and football results.", nba: "Read NBA scores, periods and overtime.", mlb: "Follow MLB scores and baseball results.", nhl: "Follow NHL scores and hockey results.", tennis: "Read tennis scores, sets and tie-breaks.", f1: "Follow Formula 1 results and race timing." }[sport];
   const url = "https://scorezaap.tech/sports/" + sport;

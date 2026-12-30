@@ -98,13 +98,18 @@ const deduped = c.szSportNowLine([dupLive, dupSoon, otherSoon]);
 assert.ok(!/Perth Glory FC/.test(deduped), 'the same fixture is not listed twice');
 assert.ok(/Next up Wellington Phoenix FC/.test(deduped), 'the next distinct fixture is offered instead');
 
+const tennisDone = { status: 'finished', title: 'Ekaterina Alexandrova vs Joanna Garland', statusText: 'Final · Finished', start: '2026-12-20T15:00:00Z', scores: [{ value: '7 4 6 | 6 6 3' }] };
+const tennisQuiet = c.szSportNowLine([tennisDone], 'tennis');
+assert.ok(tennisQuiet.includes('the latest result is Ekaterina Alexandrova vs Joanna Garland.'), 'tennis names the result without the set string');
+assert.ok(!/7 4 6/.test(tennisQuiet) && !/Final · Finished/.test(tennisQuiet), 'and drops the raw sets and duplicated status');
+
 assert.equal(c.szSportNowLine([]), '', 'nothing to say on an empty board');
 assert.equal(c.szSportNowLine(null), '', 'and nothing on a missing board');
 const escaped = c.szSportNowLine([{ status: 'live', title: 'A <b> vs B', statusText: 'x' }]);
 assert.ok(escaped.includes('A &lt;b&gt; vs B') && !escaped.includes('<b>'), 'the title is escaped');
 
 // ---- wiring --------------------------------------------------------------
-assert.ok(src.includes('const nowLine = szSportNowLine(matches);'), 'the sport hub renders the line');
+assert.ok(src.includes('const nowLine = szSportNowLine(matches, sport);'), 'the sport hub renders the line');
 assert.ok(/results in one view\.<\/p>' \+ freshLine \+ nowLine \+/.test(src), 'and places it under the freshness line');
 assert.ok(src.includes('finished matches in this snapshot'), 'the archives page carries a summary');
 assert.ok(src.includes("szFootStatusWord(m.statusText || m.status, true)"), 'archives rows label the football enum');
