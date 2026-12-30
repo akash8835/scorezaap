@@ -89,6 +89,15 @@ const quiet = c.szSportNowLine([doneRow]);
 assert.ok(quiet.includes('No match is in play right now; the latest result is Otago vs Wellington, 5th Match 156/9 (20)'), 'a quiet hub leads with the latest result');
 assert.ok(quiet.includes('Wellington won by 5 wkts'), 'and keeps the provider result text');
 
+// The football feed carries one fixture from two sources; a live match must not
+// also be offered as next up under its other id.
+const dupLive = { status: 'live', title: 'Perth Glory at Brisbane Roar', statusText: "90'+5'" };
+const dupSoon = { status: 'upcoming', title: 'Perth Glory FC at Brisbane Roar FC', start: new Date(Date.now() + 36e5).toISOString() };
+const otherSoon = { status: 'upcoming', title: 'Wellington Phoenix FC vs Melbourne Victory FC', start: new Date(Date.now() + 2 * 36e5).toISOString() };
+const deduped = c.szSportNowLine([dupLive, dupSoon, otherSoon]);
+assert.ok(!/Perth Glory FC/.test(deduped), 'the same fixture is not listed twice');
+assert.ok(/Next up Wellington Phoenix FC/.test(deduped), 'the next distinct fixture is offered instead');
+
 assert.equal(c.szSportNowLine([]), '', 'nothing to say on an empty board');
 assert.equal(c.szSportNowLine(null), '', 'and nothing on a missing board');
 const escaped = c.szSportNowLine([{ status: 'live', title: 'A <b> vs B', statusText: 'x' }]);

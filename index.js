@@ -6115,8 +6115,17 @@ function szSportNowLine(matches) {
     bits.push(live.length + (live.length === 1 ? " match is live" : " matches are live") + (nm ? ": " + nm + (st ? " (" + st + ")" : "") : ""));
   }
   // Only a fixture that has not started yet can be "next up": the board keeps a
-  // postponed match in the upcoming list with its original past kick-off.
-  const soon = rows.filter((m) => m && m.status === "upcoming" && m.start && Date.parse(m.start) > Date.now() && !/postpon/i.test(String(m.statusText || ""))).sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
+  // postponed match in the upcoming list with its original past kick-off, and
+  // the football feed carries the same fixture from two sources, so a match
+  // already listed as live must not also appear as next up.
+  const words = (m) => new Set((name(m).toLowerCase().match(/[a-z]{4,}/g) || []));
+  const sameFixture = (a, b) => {
+    const x = words(a), y = words(b);
+    if (x.size < 2 || x.size !== y.size) return false;
+    for (const w of x) if (!y.has(w)) return false;
+    return true;
+  };
+  const soon = rows.filter((m) => m && m.status === "upcoming" && m.start && Date.parse(m.start) > Date.now() && !/postpon/i.test(String(m.statusText || "")) && !live.some((l) => sameFixture(l, m))).sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
   if (soon) {
     const when = szMatchDateTime(soon.start);
     bits.push("next up " + name(soon) + (when ? " at " + when + " IST" : ""));
