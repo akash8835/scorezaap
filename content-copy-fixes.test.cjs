@@ -111,6 +111,14 @@ const guarded = c.szSportNowLine([doneDup, soonDup, soonLater]);
 assert.ok(!/Perth Glory FC/.test(guarded), 'a fixture the snapshot already has a result for is not next up');
 assert.ok(/Next up Sydney FC/.test(guarded), 'the next distinct fixture is offered instead');
 
+// A men's and a women's fixture between the same clubs are two matches: the
+// finished women's game must not hide the men's fixture from "next up".
+const womenDone = { status: 'finished', title: 'Perth Glory at Brisbane Roar', statusText: 'FT', matchType: 'A-League Women', start: new Date(Date.now() - 3 * 36e5).toISOString(), scores: [{ value: 'BRI 0 - 1 PER' }] };
+const menSoon = { status: 'upcoming', title: 'Perth Glory FC at Brisbane Roar FC', matchType: 'A-League Men', start: new Date(Date.now() + 2 * 36e5).toISOString() };
+assert.ok(/Next up Perth Glory FC/.test(c.szSportNowLine([womenDone, menSoon])), 'a different competition is a different fixture');
+const menSoonNoComp = { status: 'upcoming', title: 'Perth Glory FC at Brisbane Roar FC', start: new Date(Date.now() + 2 * 36e5).toISOString() };
+assert.ok(!/Perth Glory FC/.test(c.szSportNowLine([womenDone, menSoonNoComp])), 'without a competition to tell them apart, the played match still wins');
+
 assert.equal(c.szSportNowLine([]), '', 'nothing to say on an empty board');
 assert.equal(c.szSportNowLine(null), '', 'and nothing on a missing board');
 const escaped = c.szSportNowLine([{ status: 'live', title: 'A <b> vs B', statusText: 'x' }]);

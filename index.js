@@ -6119,11 +6119,16 @@ function szSportNowLine(matches, sport) {
   // the football feed carries the same fixture from two sources, so a match
   // already listed as live must not also appear as next up.
   const words = (m) => new Set((name(m).toLowerCase().match(/[a-z]{4,}/g) || []));
+  // A men's and a women's fixture between the same clubs share every word of
+  // their titles ("Perth Glory at Brisbane Roar" twice), so the competition has
+  // to agree before two rows are treated as one match.
+  const comp = (m) => String((m && (m.matchType || m.comp || m.espnLeague || m.series)) || "").toLowerCase().replace(/[^a-z]/g, "");
   const sameFixture = (a, b) => {
     const x = words(a), y = words(b);
     if (x.size < 2 || x.size !== y.size) return false;
     for (const w of x) if (!y.has(w)) return false;
-    return true;
+    const ca = comp(a), cb = comp(b);
+    return !ca || !cb || ca === cb;
   };
   // The same fixture can also arrive twice with one copy already finished (an
   // ESPN event and a football-data fixture for one match). Never offer a match
