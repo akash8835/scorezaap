@@ -103,6 +103,14 @@ const tennisQuiet = c.szSportNowLine([tennisDone], 'tennis');
 assert.ok(tennisQuiet.includes('the latest result is Ekaterina Alexandrova vs Joanna Garland.'), 'tennis names the result without the set string');
 assert.ok(!/7 4 6/.test(tennisQuiet) && !/Final · Finished/.test(tennisQuiet), 'and drops the raw sets and duplicated status');
 
+// A fixture that already has a finished row for the same day is not next up.
+const doneDup = { status: 'finished', title: 'Perth Glory at Brisbane Roar', statusText: 'FT', start: new Date(Date.now() - 4 * 36e5).toISOString(), scores: [{ value: 'BRI 0 - 1 PER' }] };
+const soonDup = { status: 'upcoming', title: 'Perth Glory FC at Brisbane Roar FC', start: new Date(Date.now() + 2 * 36e5).toISOString() };
+const soonLater = { status: 'upcoming', title: 'Sydney FC vs Melbourne City FC', start: new Date(Date.now() + 5 * 36e5).toISOString() };
+const guarded = c.szSportNowLine([doneDup, soonDup, soonLater]);
+assert.ok(!/Perth Glory FC/.test(guarded), 'a fixture the snapshot already has a result for is not next up');
+assert.ok(/Next up Sydney FC/.test(guarded), 'the next distinct fixture is offered instead');
+
 assert.equal(c.szSportNowLine([]), '', 'nothing to say on an empty board');
 assert.equal(c.szSportNowLine(null), '', 'and nothing on a missing board');
 const escaped = c.szSportNowLine([{ status: 'live', title: 'A <b> vs B', statusText: 'x' }]);

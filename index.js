@@ -6125,7 +6125,12 @@ function szSportNowLine(matches, sport) {
     for (const w of x) if (!y.has(w)) return false;
     return true;
   };
-  const soon = rows.filter((m) => m && m.status === "upcoming" && m.start && Date.parse(m.start) > Date.now() && !/postpon/i.test(String(m.statusText || "")) && !live.some((l) => sameFixture(l, m))).sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
+  // The same fixture can also arrive twice with one copy already finished (an
+  // ESPN event and a football-data fixture for one match). Never offer a match
+  // as "next up" when the snapshot already carries its result for that day.
+  const played = rows.filter((m) => m && m.status !== "upcoming" && m.start);
+  const alreadyPlayed = (m) => played.some((p2) => sameFixture(p2, m) && Math.abs(Date.parse(p2.start) - Date.parse(m.start)) < 24 * 36e5);
+  const soon = rows.filter((m) => m && m.status === "upcoming" && m.start && Date.parse(m.start) > Date.now() && !/postpon/i.test(String(m.statusText || "")) && !live.some((l) => sameFixture(l, m)) && !alreadyPlayed(m)).sort((a, b) => Date.parse(a.start) - Date.parse(b.start))[0];
   if (soon) {
     const when = szMatchDateTime(soon.start);
     bits.push("next up " + name(soon) + (when ? " at " + when + " IST" : ""));
