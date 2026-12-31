@@ -1377,6 +1377,34 @@ function szFbApplyEspn(m, hit) {
   m.espnEventId = String(hit.e.id);
   return true;
 }
+// ESPN sends football's share-style stats as a fraction of 1: "On Target %"
+// arrives as 0.5, which the match page printed literally as "0.5" beside a
+// label that already said percent. Possession is the one ESPN sends 0-100, so
+// a value above 1 is left as it is. One helper feeds both the cached board
+// path and the live match endpoint so the two can never drift apart.
+const szFbStatValue = (name, label, v) => {
+  if (v == null || v === "") return "-";
+  const isPct = /pct$/i.test(String(name || "")) || /%/.test(String(label || ""));
+  if (!isPct) return String(v);
+  const n = parseFloat(v);
+  if (!isFinite(n)) return String(v);
+  const p = n > 0 && n <= 1 ? n * 100 : n;
+  return (Math.round(p * 10) / 10) + "%";
+};
+const szFbStatRows = (homeStats, awayStats) => {
+  const away = {};
+  for (const st of awayStats || []) away[st.name || st.label] = st;
+  return (homeStats || []).map((st) => {
+    const key = st.name || st.label;
+    const other = away[key];
+    const label = String(st.label || st.name || "").replace(/\s*%$/, "");
+    return {
+      label,
+      home: szFbStatValue(key, st.label, st.displayValue),
+      away: other ? szFbStatValue(key, other.label, other.displayValue) : "-"
+    };
+  }).filter((r) => r.label && !/passes|accurate/i.test(r.label)).slice(0, 14);
+};
 async function szFootballReconcile(matches, stats) {
   const now = Date.now();
   const day = (t) => new Date(t).toISOString().slice(0, 10).replace(/-/g, "");
@@ -2803,9 +2831,7 @@ async function espnSoccerTimeline(env, detail) {
     const t0home = homeId && String(bx[0].team && bx[0].team.id) === homeId;
     const homeStats = t0home ? bx[0].statistics : bx[1].statistics;
     const awayStats = t0home ? bx[1].statistics : bx[0].statistics;
-    const awayMap = {};
-    for (const st of awayStats) awayMap[st.name || st.label] = st.displayValue;
-    stats = homeStats.map((st) => ({ label: st.label || st.name, home: st.displayValue, away: awayMap[st.name || st.label] != null ? awayMap[st.name || st.label] : "-" })).filter((r) => r.label && !/passes|accurate/i.test(r.label)).slice(0, 14);
+    stats = szFbStatRows(homeStats, awayStats);
     if (!stats.length) stats = null;
   }
   return { timeline, commentary, espnId: ev.id, stats, espnScore: szEspnFootballScore(sum) };
@@ -7896,9 +7922,7 @@ if (lm2 && lm2.status === "live") {
             const t0h = homeId2 && String(bx2[0].team && bx2[0].team.id) === homeId2;
             const homeStats = t0h ? bx2[0].statistics : bx2[1].statistics;
             const awayStats = t0h ? bx2[1].statistics : bx2[0].statistics;
-            const awayMap = {};
-            for (const st3 of awayStats) awayMap[st3.name || st3.label] = st3.displayValue;
-            stats2 = homeStats.map((st3) => ({ label: st3.label || st3.name, home: st3.displayValue, away: awayMap[st3.name || st3.label] != null ? awayMap[st3.name || st3.label] : "-" })).filter((r5) => r5.label && !/passes|accurate/i.test(r5.label)).slice(0, 14);
+            stats2 = szFbStatRows(homeStats, awayStats);
             if (!stats2.length) stats2 = null;
           }
           return json({ sport, detail: fdetail2, timeline: timeline2.length ? timeline2 : null, commentary: commentary2.length ? commentary2 : null, stats: stats2 });
