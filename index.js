@@ -5844,6 +5844,21 @@ async function szMatchSitemapPosts(env) {
   } catch (e) { return []; }
 }
 __name(szMatchSitemapPosts, 'szMatchSitemapPosts');
+// A Test runs five days, so by the time it finishes its start sits far outside
+// the 24-hour first-seen window and the transition watch never saw it live: its
+// result then never became a post (India Women's 3rd T20I and the SA-Eng and
+// Aus-NZ Tests were all finished, posted nowhere, on 2027-01-01). Tests and
+// internationals are the competitions this site commits to covering, so a
+// finished one with no post is backfilled. Club friendlies and minor leagues
+// stay on the transition path only, which is what keeps a hundred thin posts a
+// day out of the blog.
+const SZ_MATCH_BACKFILL_RE = /\btest\b|\bt20i\b|\bodi\b|\btour of\b|world cup|champions trophy|asia cup/i;
+const szMatchBackfillEligible = (spec, match) => {
+  if (String(match && match.status || '').toLowerCase() !== 'finished') return false;
+  if (!spec || spec.sport !== 'cricket') return false;
+  const text = [match.series, match.matchType, match.title].filter(Boolean).join(' ');
+  return SZ_MATCH_BACKFILL_RE.test(text);
+};
 async function szMatchWatchCandidates(env, nowMs, initial) {
   await szMatchEnsureSchema(env);
   const feeds = [];
@@ -5933,8 +5948,30 @@ async function szMatchRun(env, nowMs = Date.now()) {
     return result;
   }
   const pending = valid.filter((x) => x.candidate && x.facts).sort((a, b) => a.start - b.start);
-  result.pending = pending.length;
-  const process = szMatchQueue(pending, fails, nowMs, 12);
+  // Backfill: a finished Test or international with no post at all. Bounded by
+  // a 7-day start window and skipped as soon as the post exists, so a backlog
+  // drains a few at a time instead of turning into a flood.
+  const backfill = [];
+  try {
+    const missing = valid.filter((x) => !x.candidate && x.status === 'finished' && x.start >= nowMs - 7 * 24 * 36e5 && szMatchBackfillEligible(x.spec, x.entry.match));
+    if (missing.length) {
+      const keys = missing.map((x) => x.key).slice(0, 40);
+      const have = await env.DB.prepare(`SELECT match_id FROM sz_match_posts WHERE match_id IN (${keys.map(() => '?').join(',')})`).bind(...keys).all();
+      const posted = new Set((have && Array.isArray(have.results) ? have.results : []).map((r) => String(r.match_id)));
+      for (const x of missing) {
+        if (posted.has(x.key)) continue;
+        const facts = szMatchFacts(x.spec, x.entry.match, x.entry.at, nowMs);
+        if (!facts) continue;
+        backfill.push({ ...x, facts, candidate: true });
+      }
+    }
+  } catch (e) {
+    console.log('match backfill lookup failed', String(e && e.message || e).slice(0, 120));
+  }
+  result.backfill = backfill.length;
+  const queue = pending.concat(backfill.sort((a, b) => a.start - b.start));
+  result.pending = queue.length;
+  const process = szMatchQueue(queue, fails, nowMs, 12);
   const completed = new Set();
   for (const item of process) {
     try {
@@ -5965,7 +6002,7 @@ async function szMatchRun(env, nowMs = Date.now()) {
     } catch (e) { console.log('match article reconcile failed', String(e.message || e).slice(0, 120)); }
   }
   const updateRows = valid.filter((x) => (!x.before || x.before.status !== x.status) && (!x.watchCandidate || completed.has(x.key)));
-  result.debug = { watchRows: states.size, valid: valid.length, candidates: pending.length, processed: process.length, persisted: updateRows.length, completed: completed.size };
+  result.debug = { watchRows: states.size, valid: valid.length, candidates: pending.length, backfill: backfill.length, processed: process.length, persisted: updateRows.length, completed: completed.size };
   await szMatchPersistStates(env, updateRows, nowMs);
   const failKeys = Object.keys(fails);
   if (failKeys.length > 100) failKeys.sort((a, b) => Number(fails[a] && fails[a].at) - Number(fails[b] && fails[b].at)).slice(0, failKeys.length - 100).forEach((k) => { delete fails[k]; });

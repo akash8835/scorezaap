@@ -10,7 +10,10 @@ const src = fs.readFileSync('index.js', 'utf8');
 const start = src.indexOf('function szMatchQueue(pending, fails, nowMs, limit = 12) {');
 const end = src.indexOf('async function szMatchRun(', start);
 assert.ok(start > 0 && end > start, 'szMatchQueue must be extractable');
-assert.ok(src.indexOf('const process = szMatchQueue(pending, fails, nowMs, 12);') > 0, 'szMatchRun must use the queue order');
+// The queue now carries the transition list plus any backfilled Test or
+// international, in that order, so fresh work still goes first.
+assert.ok(src.indexOf('const queue = pending.concat(backfill.sort((a, b) => a.start - b.start));') > 0, 'szMatchRun must order fresh work before backfill');
+assert.ok(src.indexOf('const process = szMatchQueue(queue, fails, nowMs, 12);') > 0, 'szMatchRun must use the queue order');
 assert.ok(src.indexOf('h.match_article_failures = matchRun.failures || [];') > 0, 'health must expose the recorded failures');
 
 const ctx = { __name: (f) => f };
