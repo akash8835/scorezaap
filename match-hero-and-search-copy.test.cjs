@@ -25,8 +25,12 @@ const start = src.indexOf("r.innerHTML=ms.slice(0,6)");
 assert.ok(start > 0, 'the search suggestion renderer must exist');
 const line = src.slice(start, src.indexOf("}).join('');", start));
 assert.ok(/var st=String\(m\.statusText\|\|m\.status\|\|''\);/.test(line), 'the suggestion reads the status once');
-assert.ok(/if\(m\.sport==='football'&&st\.toUpperCase\(\)==='FINISHED'\)st='FT';/.test(line),
-  'a finished football suggestion says FT');
+assert.ok(/if\(m\.sport==='football'\)\{var u=st\.toUpperCase\(\);/.test(line),
+  'a football suggestion translates the provider enum');
+assert.ok(/if\(u==='FINISHED'\|\|u==='FT'\)st='FT';/.test(line), 'a finished football suggestion says FT');
+assert.ok(/u==='TIMED'\|\|u==='SCHEDULED'\|\|u==='NS'\)st='Scheduled'/.test(line),
+  'a not-yet-started football suggestion says Scheduled, not TIMED');
+assert.ok(/u==='IN_PLAY'\|\|u==='LIVE'\)st='Live'/.test(line), 'an in-play suggestion says Live');
 assert.ok(/<small>'\+st\+'<\/small>/.test(line), 'and prints the normalised word');
 
 // The emitted search script must still parse: pull the block and run it.
