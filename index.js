@@ -2829,12 +2829,34 @@ __name22222222(espnSoccerTimeline, "espnSoccerTimeline");
 // time under "Upcoming fixtures" reads as a broken site, so a scheduled row whose
 // start is more than six hours gone is labelled delayed instead. The provider never
 // said postponed, so the label says only that the start has slipped.
+// A provider can call a fixture off while it stays in the upcoming list so it
+// does not vanish. Every such card said "Delayed", so a cancelled Club Friendly
+// sat in the upcoming strip for hours reading like it might still start. Name
+// what the provider said, and hold a called-off fixture straight away instead
+// of waiting for its start to pass.
+function szFixtureHoldWord(statusText) {
+  const t = String(statusText || "");
+  if (/cancel/i.test(t)) return "Canceled";
+  if (/postpon|suspend/i.test(t)) return "Postponed";
+  return "Delayed";
+}
+function szFixtureHeld(statusText) {
+  return /cancel|postpon|suspend/i.test(String(statusText || ""));
+}
 function szMarkDelayed(rows, now, hours) {
   const limit = (hours == null ? 6 : hours) * 3600 * 1e3;
   const at = Number.isFinite(now) ? now : Date.now();
   let changed = false;
   for (const m of rows || []) {
-    if (!m || m.status !== "upcoming" || !m.start || m.delayed) continue;
+    if (!m || m.status !== "upcoming") continue;
+    if (szFixtureHeld(m.statusText)) {
+      if (!m.delayed) {
+        m.delayed = true;
+        changed = true;
+      }
+      continue;
+    }
+    if (!m.start || m.delayed) continue;
     const start = Date.parse(m.start);
     if (!Number.isFinite(start) || at - start <= limit) continue;
     m.delayed = true;
@@ -3300,7 +3322,7 @@ function innLabel(raw){
 function matchCard(m,i){
  const _ph=/^(tbc|tba)$/i.test(String(m.home&&m.home.short||''))&&/^(tbc|tba)$/i.test(String(m.away&&m.away.short||''));
  const pair=_ph?'Teams TBC':esc((m.home&&(m.home.short||m.home.name))||'TBC')+' <span style="color:var(--dim);font-weight:400">vs</span> '+esc((m.away&&(m.away.short||m.away.name))||'TBC');
- const st=m.status==='live'?'<span class="pill live">Live</span>':m.status==='finished'?'<span class="pill fin">FT</span>':m.delayed?'<span class="pill up">'+(/postpon/i.test(m.statusText||'')?'Postponed':'Delayed')+'</span>':'<span class="pill up">'+esc(localTime(m.start)||'Soon')+'</span>';
+ const st=m.status==='live'?'<span class="pill live">Live</span>':m.status==='finished'?'<span class="pill fin">FT</span>':m.delayed?'<span class="pill up">'+szFixtureHoldWord(m.statusText)+'</span>':'<span class="pill up">'+esc(localTime(m.start)||'Soon')+'</span>';
  const icon='';
  const stxt=(m.status==='live'&&m.statusText?'<span class="stxt">'+esc(cardStatusText(m))+'</span>':'')+(m.status==='live'&&m.scoreDelayed?'<span class="stxt" title="Live update from the source is delayed">Score may be delayed</span>':'');
  let body='';
@@ -5182,7 +5204,7 @@ async function load(){
   let h='<div class="hero"><div><h2>'+(MODE==='archives'?'Archives':'Schedule')+'</h2><div class="meta">'+(MODE==='archives'?'Recent cricket and football results':'Upcoming fixtures and live matches')+'</div></div></div>';
   h+='<div class="tabswitch"><a href="/schedule" class="'+(MODE==='fixtures'?'on':'')+'">Fixtures</a><a href="/archives" class="'+(MODE==='archives'?'on':'')+'">Archives</a></div>';
   if(MODE==='archives'&&arr.length){const cc=arr.filter(m=>m.sport==='cricket').length,fc=arr.filter(m=>m.sport==='football').length,last=arr[0];const lsc=(last.scores||[]).map(x=>x&&x.value).filter(Boolean).join(' \xB7 ');const lwhen=last.start?new Date(last.start).toLocaleString([],{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';h+='<p class="note">'+esc(arr.length+' finished matches in this snapshot: '+cc+' cricket, '+fc+' football. The most recent is '+(last.title||'')+(lwhen?' on '+lwhen:'')+(lsc?', recorded '+lsc:'')+'.')+'</p>'}
-  const row=m=>{const sc=(m.scores||[]).map(s=>{const v=String(s&&s.value||'');const h=m.home&&(m.home.short||''),a=m.away&&(m.away.short||'');return (m.sport==='football'&&h&&a&&/^[0-9]+ *- *[0-9]+$/.test(v))?esc(h+' '+v+' '+a):esc(v);}).join(' \xB7 ');const when=m.status==='upcoming'?(m.delayed?(/postpon/i.test(m.statusText||'')?'Postponed':'Delayed'):tstr(m.start)):(/^finished$/i.test(m.statusText||'')?'FT':(m.statusText||''));return '<a class="mrow" href="/match/'+m.sport+'/'+encodeURIComponent(m.id)+'"><div class="mt1">'+esc(m.home&&(m.home.short||m.home.name)||'')+' vs '+esc(m.away&&(m.away.short||m.away.name)||'')+' <span style="color:var(--dim);font-size:11px;font-weight:500">'+esc(m.slab)+(m.matchType?' \xB7 '+esc(m.matchType):'')+'</span>'+(m.status==='live'?'<span class="lv">LIVE</span>':'')+'</div>'+(sc?'<div class="msc">'+sc+'</div>':'')+'<div class="mm2">'+esc(when)+(m.venue?' \xB7 '+esc(m.venue):'')+'</div></a>'};
+  const row=m=>{const sc=(m.scores||[]).map(s=>{const v=String(s&&s.value||'');const h=m.home&&(m.home.short||''),a=m.away&&(m.away.short||'');return (m.sport==='football'&&h&&a&&/^[0-9]+ *- *[0-9]+$/.test(v))?esc(h+' '+v+' '+a):esc(v);}).join(' \xB7 ');const when=m.status==='upcoming'?(m.delayed?(/cancel/i.test(m.statusText||'')?'Canceled':(/postpon|suspend/i.test(m.statusText||'')?'Postponed':'Delayed')):tstr(m.start)):(/^finished$/i.test(m.statusText||'')?'FT':(m.statusText||''));return '<a class="mrow" href="/match/'+m.sport+'/'+encodeURIComponent(m.id)+'"><div class="mt1">'+esc(m.home&&(m.home.short||m.home.name)||'')+' vs '+esc(m.away&&(m.away.short||m.away.name)||'')+' <span style="color:var(--dim);font-size:11px;font-weight:500">'+esc(m.slab)+(m.matchType?' \xB7 '+esc(m.matchType):'')+'</span>'+(m.status==='live'?'<span class="lv">LIVE</span>':'')+'</div>'+(sc?'<div class="msc">'+sc+'</div>':'')+'<div class="mm2">'+esc(when)+(m.venue?' \xB7 '+esc(m.venue):'')+'</div></a>'};
   if(MODE==='fixtures'&&live.length)h+='<div class="sect">Live now</div>'+live.map(row).join('');
   let lastK='';
   arr.forEach(m=>{const k=m.start?dkey(m.start):'tbd';if(k!==lastK){lastK=k;h+='<div class="dayh">'+(k==='tbd'?'Date TBC':esc(dlabel(k)))+'</div>'}h+=row(m)});
