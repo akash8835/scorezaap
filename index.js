@@ -4143,7 +4143,8 @@ body{color:var(--txt);font-family:Inter,system-ui,sans-serif;min-height:100vh;ba
 .status.up{color:var(--dim);font-weight:600}
 .scoreblock{display:flex;align-items:center;justify-content:center;gap:18px;margin-top:14px;padding:6px 0 2px}
 .scoreblock img{width:44px;height:44px;object-fit:contain;border-radius:50%;background:rgba(255,255,255,.05);padding:3px}
-.bigscore{font:700 30px Space Grotesk;letter-spacing:-.5px}
+@media(max-width:420px){.scoreblock{gap:9px}.scoreblock img{width:34px;height:34px}}
+.bigscore{font:700 clamp(19px,5.6vw,30px) Space Grotesk;letter-spacing:-.5px;white-space:nowrap}
 .htab{display:flex;gap:0;margin:16px 0 0;border-bottom:1px solid var(--line);overflow-x:auto}
 .htab button{background:none;border:none;color:var(--dim);font:600 13.5px Inter;padding:10px 16px 12px;cursor:pointer;position:relative;white-space:nowrap;transition:color .2s}
 .htab button.on{color:var(--txt)}
@@ -5357,7 +5358,7 @@ function szBlogNav(current) {
   const items = [["/", "Live scores", "home"], ["/schedule", "Schedule", "schedule"], ["/rankings", "Rankings", "rankings"], ["/blog", "Blog", "blog"], ["/news", "News", "news"]];
   const links = items.map((it) => '<a href="' + it[0] + '"' + (it[2] === current ? ' aria-current="page"' : "") + ">" + it[1] + "</a>").join("");
   const search = '<form class="bnsearch" role="search" onsubmit="return false"><input id="bnq" type="search" placeholder="Search teams, matches..." aria-label="Search teams, matches and series" autocomplete="off"><div id="bnres" class="bnres" hidden></div></form>';
-  const script = `<script>(function(){var q=document.getElementById('bnq'),r=document.getElementById('bnres');if(!q||!r)return;var t=null;q.addEventListener('input',function(){clearTimeout(t);var v=q.value.trim();if(v.length<2){r.hidden=true;r.innerHTML='';return}t=setTimeout(function(){fetch('/api/search?q='+encodeURIComponent(v)).then(function(x){return x.json()}).then(function(j){var ms=(j&&j.matches)||[];if(!ms.length){r.hidden=true;r.innerHTML='';return}r.innerHTML=ms.slice(0,6).map(function(m){var s=String(m.title||'').replace(/[<>&]/g,'');return '<a href="/match/'+encodeURIComponent(m.sport||'cricket')+'/'+encodeURIComponent(m.id)+'">'+s+'<small>'+(m.statusText||m.status||'')+'</small></a>'}).join('');r.hidden=false}).catch(function(){r.hidden=true})},220)})})();</script>`;
+  const script = `<script>(function(){var q=document.getElementById('bnq'),r=document.getElementById('bnres');if(!q||!r)return;var t=null;q.addEventListener('input',function(){clearTimeout(t);var v=q.value.trim();if(v.length<2){r.hidden=true;r.innerHTML='';return}t=setTimeout(function(){fetch('/api/search?q='+encodeURIComponent(v)).then(function(x){return x.json()}).then(function(j){var ms=(j&&j.matches)||[];if(!ms.length){r.hidden=true;r.innerHTML='';return}r.innerHTML=ms.slice(0,6).map(function(m){var s=String(m.title||'').replace(/[<>&]/g,'');var st=String(m.statusText||m.status||'');if(m.sport==='football'&&st.toUpperCase()==='FINISHED')st='FT';return '<a href="/match/'+encodeURIComponent(m.sport||'cricket')+'/'+encodeURIComponent(m.id)+'">'+s+'<small>'+st+'</small></a>'}).join('');r.hidden=false}).catch(function(){r.hidden=true})},220)})})();</script>`;
   return '<nav class="blognav" aria-label="Main navigation"><a class="brand" href="/">&#9889; Score<span>Zaap</span></a>' + links + search + "</nav>" + script;
 }
 function szBlogCard(p) {
