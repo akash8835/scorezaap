@@ -8,7 +8,7 @@ const vm = require('node:vm');
 const assert = require('node:assert/strict');
 
 const src = fs.readFileSync('index.js', 'utf8');
-const start = src.indexOf('function szFixtureHoldWord(statusText) {');
+const start = src.indexOf('function szFixtureHeld(statusText) {');
 const end = src.indexOf('function szCompetitionLabel(sport, value) {', start);
 assert.ok(start > 0 && end > start, 'szMarkDelayed and its helpers must be extractable');
 const c = vm.createContext({ Number, Date, String });

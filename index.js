@@ -2834,12 +2834,6 @@ __name22222222(espnSoccerTimeline, "espnSoccerTimeline");
 // sat in the upcoming strip for hours reading like it might still start. Name
 // what the provider said, and hold a called-off fixture straight away instead
 // of waiting for its start to pass.
-function szFixtureHoldWord(statusText) {
-  const t = String(statusText || "");
-  if (/cancel/i.test(t)) return "Canceled";
-  if (/postpon|suspend/i.test(t)) return "Postponed";
-  return "Delayed";
-}
 function szFixtureHeld(statusText) {
   return /cancel|postpon|suspend/i.test(String(statusText || ""));
 }
@@ -3322,7 +3316,7 @@ function innLabel(raw){
 function matchCard(m,i){
  const _ph=/^(tbc|tba)$/i.test(String(m.home&&m.home.short||''))&&/^(tbc|tba)$/i.test(String(m.away&&m.away.short||''));
  const pair=_ph?'Teams TBC':esc((m.home&&(m.home.short||m.home.name))||'TBC')+' <span style="color:var(--dim);font-weight:400">vs</span> '+esc((m.away&&(m.away.short||m.away.name))||'TBC');
- const st=m.status==='live'?'<span class="pill live">Live</span>':m.status==='finished'?'<span class="pill fin">FT</span>':m.delayed?'<span class="pill up">'+szFixtureHoldWord(m.statusText)+'</span>':'<span class="pill up">'+esc(localTime(m.start)||'Soon')+'</span>';
+ const st=m.status==='live'?'<span class="pill live">Live</span>':m.status==='finished'?'<span class="pill fin">FT</span>':m.delayed?'<span class="pill up">'+(/cancel/i.test(m.statusText||'')?'Canceled':(/postpon|suspend/i.test(m.statusText||'')?'Postponed':'Delayed'))+'</span>':'<span class="pill up">'+esc(localTime(m.start)||'Soon')+'</span>';
  const icon='';
  const stxt=(m.status==='live'&&m.statusText?'<span class="stxt">'+esc(cardStatusText(m))+'</span>':'')+(m.status==='live'&&m.scoreDelayed?'<span class="stxt" title="Live update from the source is delayed">Score may be delayed</span>':'');
  let body='';

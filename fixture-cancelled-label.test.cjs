@@ -27,18 +27,17 @@ function sliceFn(name) {
 }
 
 const c = vm.createContext({ console, Date, Number, String, RegExp });
-vm.runInContext(sliceFn('szFixtureHoldWord'), c);
 vm.runInContext(sliceFn('szFixtureHeld'), c);
 vm.runInContext(sliceFn('szMarkDelayed'), c);
 
-// The words.
-assert.equal(c.szFixtureHoldWord('Canceled'), 'Canceled');
-assert.equal(c.szFixtureHoldWord('CANCELLED'), 'Canceled');
-assert.equal(c.szFixtureHoldWord('Postponed'), 'Postponed');
-assert.equal(c.szFixtureHoldWord('Match suspended'), 'Postponed');
-assert.equal(c.szFixtureHoldWord('TIMED'), 'Delayed');
-assert.equal(c.szFixtureHoldWord(''), 'Delayed');
-assert.equal(c.szFixtureHoldWord(null), 'Delayed');
+// The hold test.
+assert.equal(c.szFixtureHeld('Canceled'), true);
+assert.equal(c.szFixtureHeld('CANCELLED'), true);
+assert.equal(c.szFixtureHeld('Postponed'), true);
+assert.equal(c.szFixtureHeld('Match suspended'), true);
+assert.equal(c.szFixtureHeld('TIMED'), false);
+assert.equal(c.szFixtureHeld(''), false);
+assert.equal(c.szFixtureHeld(null), false);
 
 // A called-off fixture is held straight away, even with a start in the future.
 const future = new Date(Date.now() + 6 * 3600 * 1000).toISOString();
@@ -62,8 +61,8 @@ c.szMarkDelayed([live], Date.now());
 assert.equal(live.delayed, undefined);
 
 // The card pill and the list row both name what the provider said.
-assert.ok(/m\.delayed\?'<span class="pill up">'\+szFixtureHoldWord\(m\.statusText\)/.test(src),
-  'the card pill uses the shared word');
+assert.ok(/m\.delayed\?'<span class="pill up">'\+\(\/cancel\/i\.test\(m\.statusText\|\|''\)\?'Canceled'/.test(src),
+  'the card pill says Canceled in the client renderer, which cannot see server helpers');
 assert.ok(/\/cancel\/i\.test\(m\.statusText\|\|''\)\?'Canceled'/.test(src),
   'the archive and schedule rows say Canceled too');
 
