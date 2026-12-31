@@ -23,6 +23,7 @@ const home = [
   { name: 'foulsCommitted', label: 'Fouls', displayValue: '1' },
   { name: 'possessionPct', label: 'Possession', displayValue: '51.5' },
   { name: 'totalShots', label: 'SHOTS', displayValue: '2' },
+  { name: 'shotsOnTarget', label: 'ON GOAL', displayValue: '1' },
   { name: 'shotPct', label: 'On Target %', displayValue: '0.5' },
   { name: 'accuratePasses', label: 'Accurate Passes', displayValue: '110' },
   { name: 'totalPasses', label: 'Passes', displayValue: '128' },
@@ -34,6 +35,7 @@ const away = [
   { name: 'foulsCommitted', label: 'Fouls', displayValue: '3' },
   { name: 'possessionPct', label: 'Possession', displayValue: '48.5' },
   { name: 'totalShots', label: 'SHOTS', displayValue: '2' },
+  { name: 'shotsOnTarget', label: 'ON GOAL', displayValue: '1' },
   { name: 'shotPct', label: 'On Target %', displayValue: '0.5' },
   { name: 'accuratePasses', label: 'Accurate Passes', displayValue: '111' },
   { name: 'totalPasses', label: 'Passes', displayValue: '127' },
@@ -59,6 +61,12 @@ assert.equal(get('Tackle').away, '50%', 'a share below 1 is scaled');
 
 assert.equal(get('Possession').home, '51.5%', 'possession is already 0-100 and keeps its number');
 assert.equal(get('Possession').away, '48.5%', 'possession on the away side too');
+
+// ESPN's caps labels sit beside Title Case ones; they read as one table.
+assert.ok(get('Shots'), 'an all-caps provider label is title-cased');
+assert.ok(get('On Goal'), 'a two-word caps label is title-cased');
+assert.ok(!out.some((r) => r.label === r.label.toUpperCase() && /[A-Z]{3}/.test(r.label)),
+  'no label is left shouting');
 
 assert.ok(!get('Passes'), 'raw pass counts stay hidden');
 assert.ok(!get('Accurate Passes'), 'accurate pass counts stay hidden');

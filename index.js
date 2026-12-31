@@ -1391,13 +1391,21 @@ const szFbStatValue = (name, label, v) => {
   const p = n > 0 && n <= 1 ? n * 100 : n;
   return (Math.round(p * 10) / 10) + "%";
 };
+// ESPN labels a few rows in caps ("SHOTS", "ON GOAL") beside Title Case
+// neighbours, so the stats table read like two different tables. A label with
+// no lower-case letter is title-cased; anything already mixed stays untouched.
+const szFbStatLabel = (label) => {
+  const t = String(label || "").replace(/\s*%$/, "").trim();
+  if (!t || /[a-z]/.test(t)) return t;
+  return t.toLowerCase().replace(/\b[a-z]/g, (c) => c.toUpperCase());
+};
 const szFbStatRows = (homeStats, awayStats) => {
   const away = {};
   for (const st of awayStats || []) away[st.name || st.label] = st;
   return (homeStats || []).map((st) => {
     const key = st.name || st.label;
     const other = away[key];
-    const label = String(st.label || st.name || "").replace(/\s*%$/, "");
+    const label = szFbStatLabel(st.label || st.name);
     return {
       label,
       home: szFbStatValue(key, st.label, st.displayValue),
