@@ -4271,6 +4271,11 @@ td.num{font-variant-numeric:tabular-nums}
 .retry{display:inline-block;margin-top:14px;background:var(--lime);border:none;border-radius:12px;padding:10px 22px;font-weight:700;cursor:pointer;color:#0b111a;text-decoration:none}
 .fadeup{animation:fadeup .4s ease both}
 @keyframes fadeup{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+/* The 4-second refresh rebuilds #app, and every pane carries the fade-up, so
+   the scorecard used to drop to opacity 0 and fade in again every four seconds
+   while you were reading it (measured 2027-01-01 16:09 IST: 1.00, 0.31, 0.95).
+   The entrance plays once; later renders paint at full opacity. */
+#app.nofade .fadeup{animation:none}
 .skel{background:var(--card);border:1px solid var(--line);border-radius:16px;margin-bottom:12px;position:relative;overflow:hidden}
 .skel::after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,transparent,rgba(255,255,255,.06),transparent);animation:shimmer 1.3s infinite}
 @keyframes shimmer{from{transform:translateX(-100%)}to{transform:translateX(100%)}}
@@ -4656,11 +4661,12 @@ function render(){
  else tabList=TIMELINE&&TIMELINE.length?['Summary','Timeline','Info']:['Summary','Info'];
  if(!CTAB)CTAB=tabList[0];
  $('#app').innerHTML=hero(d)+'<div id="poll"></div>'+tabs(tabList)+(SPORT==='cricket'?cricPanes(d):SPORT==='football'?footPanes(d):espnPanes(d));
+ if(!SZ_RENDERED){SZ_RENDERED=true}else{$('#app').classList.add('nofade')}
  if(CTAB==='Info')loadWx(d);
  loadPoll(d);
  document.title=(d.title||'Match')+' \xB7 ScoreZaap';
 }
-var MATCH_LOADING=false;
+var MATCH_LOADING=false,SZ_RENDERED=false;
 async function load(first){
  if(MATCH_LOADING)return;MATCH_LOADING=true;
  try{
