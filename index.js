@@ -3605,8 +3605,8 @@ function nextDelay(){var live=false;try{live=allMatches().some(function(m){retur
 function tick(){if(!document.hidden)loadScores();setTimeout(tick,nextDelay())}setTimeout(tick,nextDelay());})();document.addEventListener("visibilitychange",function(){if(!document.hidden)loadScores()});setInterval(loadNews,300000);
 <\/script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){})}<\/script><button id="thbtn" aria-label="Toggle theme"></button>
-<style>#thbtn{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:auto;right:14px;z-index:60;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--txt);font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:.92}</style>
-<script>(function(){var b=document.getElementById('thbtn');function paint(){b.textContent=document.documentElement.dataset.theme==='light'?'\u{1F319}':'\u2600\uFE0F'}paint();b.onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.sztheme=t;paint()}})();<\/script>
+<style>#thbtn{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:auto;right:14px;z-index:60;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--txt);font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:.92;transition:opacity .18s ease,transform .18s ease}#thbtn.szaway{opacity:0;transform:translateY(8px);pointer-events:none}</style>
+<script>(function(){var b=document.getElementById('thbtn'),ly=0;function paint(){b.textContent=document.documentElement.dataset.theme==='light'?'\u{1F319}':'\u2600\uFE0F'}paint();b.onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.sztheme=t;paint()};window.addEventListener('scroll',function(){var y=window.scrollY||document.documentElement.scrollTop||0;if(y>ly+8&&y>120){b.classList.add('szaway')}else if(y<ly-8||y<80){b.classList.remove('szaway')}ly=y},{passive:true})})();<\/script>
 </body>
 </html>`;
 var SZFOOTER = `<script defer src="https://static.cloudflareinsights.com/beacon.min.js" data-cf-beacon='{"token":"6fa497d519d24d48baa64415c25f05be"}'><\/script><style>
@@ -3888,8 +3888,8 @@ async function load(){
 load();
 <\/script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){})}<\/script><button id="thbtn" aria-label="Toggle theme"></button>
-<style>#thbtn{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:auto;right:14px;z-index:60;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--txt);font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:.92}</style>
-<script>(function(){var b=document.getElementById('thbtn');function paint(){b.textContent=document.documentElement.dataset.theme==='light'?'\u{1F319}':'\u2600\uFE0F'}paint();b.onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.sztheme=t;paint()}})();<\/script>
+<style>#thbtn{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:auto;right:14px;z-index:60;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--txt);font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:.92;transition:opacity .18s ease,transform .18s ease}#thbtn.szaway{opacity:0;transform:translateY(8px);pointer-events:none}</style>
+<script>(function(){var b=document.getElementById('thbtn'),ly=0;function paint(){b.textContent=document.documentElement.dataset.theme==='light'?'\u{1F319}':'\u2600\uFE0F'}paint();b.onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.sztheme=t;paint()};window.addEventListener('scroll',function(){var y=window.scrollY||document.documentElement.scrollTop||0;if(y>ly+8&&y>120){b.classList.add('szaway')}else if(y<ly-8||y<80){b.classList.remove('szaway')}ly=y},{passive:true})})();<\/script>
 </body>
 </html>`;
 var RANKINGS_PAGE = `<!DOCTYPE html>
@@ -4001,8 +4001,8 @@ async function load(){
 load();
 <\/script>
 <button id="thbtn" aria-label="Toggle theme"></button>
-<style>#thbtn{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:auto;right:14px;z-index:60;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--txt);font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:.92}</style>
-<script>(function(){var b=document.getElementById('thbtn');function paint(){b.textContent=document.documentElement.dataset.theme==='light'?'\u{1F319}':'\u2600\uFE0F'}paint();b.onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.sztheme=t;paint()}})();<\/script>
+<style>#thbtn{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:auto;right:14px;z-index:60;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--txt);font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:.92;transition:opacity .18s ease,transform .18s ease}#thbtn.szaway{opacity:0;transform:translateY(8px);pointer-events:none}</style>
+<script>(function(){var b=document.getElementById('thbtn'),ly=0;function paint(){b.textContent=document.documentElement.dataset.theme==='light'?'\u{1F319}':'\u2600\uFE0F'}paint();b.onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.sztheme=t;paint()};window.addEventListener('scroll',function(){var y=window.scrollY||document.documentElement.scrollTop||0;if(y>ly+8&&y>120){b.classList.add('szaway')}else if(y<ly-8||y<80){b.classList.remove('szaway')}ly=y},{passive:true})})();<\/script>
 </body>
 </html>`;
 var PLAYER_PAGE = `<!DOCTYPE html>
@@ -4111,8 +4111,8 @@ async function load(){
 load();
 <\/script>
 <button id="thbtn" aria-label="Toggle theme"></button>
-<style>#thbtn{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:auto;right:14px;z-index:60;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--txt);font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:.92}</style>
-<script>(function(){var b=document.getElementById('thbtn');function paint(){b.textContent=document.documentElement.dataset.theme==='light'?'\u{1F319}':'\u2600\uFE0F'}paint();b.onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.sztheme=t;paint()}})();<\/script>
+<style>#thbtn{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:auto;right:14px;z-index:60;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--txt);font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:.92;transition:opacity .18s ease,transform .18s ease}#thbtn.szaway{opacity:0;transform:translateY(8px);pointer-events:none}</style>
+<script>(function(){var b=document.getElementById('thbtn'),ly=0;function paint(){b.textContent=document.documentElement.dataset.theme==='light'?'\u{1F319}':'\u2600\uFE0F'}paint();b.onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.sztheme=t;paint()};window.addEventListener('scroll',function(){var y=window.scrollY||document.documentElement.scrollTop||0;if(y>ly+8&&y>120){b.classList.add('szaway')}else if(y<ly-8||y<80){b.classList.remove('szaway')}ly=y},{passive:true})})();<\/script>
 </body>
 </html>`;
 function escAttr(x) {
@@ -4684,8 +4684,8 @@ load(true);
 function tick(){if(!ENDED&&!document.hidden)load(false);setTimeout(tick,Date.now()-act>6e5?20000:4000)}setTimeout(tick,4000);})();document.addEventListener("visibilitychange",()=>{if(!document.hidden&&!ENDED)load(false)});
 <\/script>
 <script>if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js').catch(function(){})}<\/script><button id="thbtn" aria-label="Toggle theme"></button>
-<style>#thbtn{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:auto;right:14px;z-index:60;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--txt);font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:.92}</style>
-<script>(function(){var b=document.getElementById('thbtn');function paint(){b.textContent=document.documentElement.dataset.theme==='light'?'\u{1F319}':'\u2600\uFE0F'}paint();b.onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.sztheme=t;paint()}})();<\/script>
+<style>#thbtn{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:auto;right:14px;z-index:60;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--txt);font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:.92;transition:opacity .18s ease,transform .18s ease}#thbtn.szaway{opacity:0;transform:translateY(8px);pointer-events:none}</style>
+<script>(function(){var b=document.getElementById('thbtn'),ly=0;function paint(){b.textContent=document.documentElement.dataset.theme==='light'?'\u{1F319}':'\u2600\uFE0F'}paint();b.onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.sztheme=t;paint()};window.addEventListener('scroll',function(){var y=window.scrollY||document.documentElement.scrollTop||0;if(y>ly+8&&y>120){b.classList.add('szaway')}else if(y<ly-8||y<80){b.classList.remove('szaway')}ly=y},{passive:true})})();<\/script>
 </body>
 </html>`;
 async function cbzHtmlScore(numericId) {
@@ -5107,8 +5107,8 @@ load();
 
 <\/script>
 <button id="thbtn" aria-label="Toggle theme"></button>
-<style>#thbtn{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:auto;right:14px;z-index:60;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--txt);font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:.92}</style>
-<script>(function(){var b=document.getElementById('thbtn');function paint(){b.textContent=document.documentElement.dataset.theme==='light'?'\u{1F319}':'\u2600\uFE0F'}paint();b.onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.sztheme=t;paint()}})();<\/script>
+<style>#thbtn{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:auto;right:14px;z-index:60;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--txt);font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:.92;transition:opacity .18s ease,transform .18s ease}#thbtn.szaway{opacity:0;transform:translateY(8px);pointer-events:none}</style>
+<script>(function(){var b=document.getElementById('thbtn'),ly=0;function paint(){b.textContent=document.documentElement.dataset.theme==='light'?'\u{1F319}':'\u2600\uFE0F'}paint();b.onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.sztheme=t;paint()};window.addEventListener('scroll',function(){var y=window.scrollY||document.documentElement.scrollTop||0;if(y>ly+8&&y>120){b.classList.add('szaway')}else if(y<ly-8||y<80){b.classList.remove('szaway')}ly=y},{passive:true})})();<\/script>
 </body>
 </html>`;
 var SCHED_PAGE = `<!DOCTYPE html>
@@ -5244,8 +5244,8 @@ load();
 
 <\/script>
 <button id="thbtn" aria-label="Toggle theme"></button>
-<style>#thbtn{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:auto;right:14px;z-index:60;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--txt);font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:.92}</style>
-<script>(function(){var b=document.getElementById('thbtn');function paint(){b.textContent=document.documentElement.dataset.theme==='light'?'\u{1F319}':'\u2600\uFE0F'}paint();b.onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.sztheme=t;paint()}})();<\/script>
+<style>#thbtn{position:fixed;bottom:calc(84px + env(safe-area-inset-bottom));left:auto;right:14px;z-index:60;width:38px;height:38px;border-radius:50%;background:var(--card);border:1px solid var(--line);color:var(--txt);font-size:15px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25);opacity:.92;transition:opacity .18s ease,transform .18s ease}#thbtn.szaway{opacity:0;transform:translateY(8px);pointer-events:none}</style>
+<script>(function(){var b=document.getElementById('thbtn'),ly=0;function paint(){b.textContent=document.documentElement.dataset.theme==='light'?'\u{1F319}':'\u2600\uFE0F'}paint();b.onclick=function(){var t=document.documentElement.dataset.theme==='light'?'dark':'light';document.documentElement.dataset.theme=t;localStorage.sztheme=t;paint()};window.addEventListener('scroll',function(){var y=window.scrollY||document.documentElement.scrollTop||0;if(y>ly+8&&y>120){b.classList.add('szaway')}else if(y<ly-8||y<80){b.classList.remove('szaway')}ly=y},{passive:true})})();<\/script>
 </body>
 </html>`;
 var SEC_HEADERS = {
