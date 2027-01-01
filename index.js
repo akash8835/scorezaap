@@ -7043,7 +7043,13 @@ var index_default = {
       try {
         const liveBoard = await szLiveBoard(env);
         boardAges = liveBoard.age;
-        boardStale = Object.keys(liveBoard.stale).filter((bk) => liveBoard.stale[bk] || (liveBoard.age[bk] != null && liveBoard.age[bk] > 300));
+        // The football board is written on the 1,21,41 cron, so up to twenty
+        // minutes between writes is normal for it. A flat five-minute ceiling
+        // flagged it stale every few minutes (2027-01-01 06:18Z, age 219 s) and
+        // taught a reader of this feed to ignore the signal. Each board gets the
+        // ceiling its own refresh interval implies.
+        const boardCeil = { football: 22 * 60 };
+        boardStale = Object.keys(liveBoard.stale).filter((bk) => liveBoard.stale[bk] || (liveBoard.age[bk] != null && liveBoard.age[bk] > (boardCeil[bk] || 300)));
       } catch (e) {
       }
       if (boardStale.length) console.warn("live board stale: " + boardStale.map((bk) => bk + " " + boardAges[bk] + "s").join(", "));
