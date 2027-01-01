@@ -5858,11 +5858,17 @@ __name(szMatchSitemapPosts, 'szMatchSitemapPosts');
 // finished one with no post is backfilled. Club friendlies and minor leagues
 // stay on the transition path only, which is what keeps a hundred thin posts a
 // day out of the blog.
-const SZ_MATCH_BACKFILL_RE = /\btest\b|\bt20i\b|\bodi\b|\btour of\b|world cup|champions trophy|asia cup/i;
+const SZ_MATCH_BACKFILL_RE = /\btest\b|\bt20i\b|\btour of\b|world cup|champions trophy|asia cup/i;
+// A bare "ODI" is not enough: providers label domestic one-day cricket ODI too,
+// and the first live backfill published ten Vijay Hazare group games off that
+// match (2027-01-02 00:05Z). Domestic competitions are named out as well, so
+// the backfill only ever reaches a Test or an international.
+const SZ_MATCH_BACKFILL_DOMESTIC_RE = /vijay hazare|ranji|syed mushtaq|duleep|deodhar|super smash|big bash|\bbbl\b|\bipl\b|indian premier|sheffield shield|plunket|county championship|t20 blast|one-day cup|ford trophy/i;
 const szMatchBackfillEligible = (spec, match) => {
   if (String(match && match.status || '').toLowerCase() !== 'finished') return false;
   if (!spec || spec.sport !== 'cricket') return false;
   const text = [match.series, match.matchType, match.title].filter(Boolean).join(' ');
+  if (SZ_MATCH_BACKFILL_DOMESTIC_RE.test(text)) return false;
   return SZ_MATCH_BACKFILL_RE.test(text);
 };
 async function szMatchWatchCandidates(env, nowMs, initial) {

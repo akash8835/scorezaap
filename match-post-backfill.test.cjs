@@ -40,6 +40,18 @@ assert.equal(eligible(cricket, { status: 'live', series: 'England tour of South 
 assert.equal(eligible(football, fin({ series: 'Saudi Pro League', matchType: 'League', title: 'Al Hazem at Al Kholood' })), false,
   'football keeps the transition path; its leagues are already covered');
 
+// The first live backfill published ten Vijay Hazare group games because the
+// provider types domestic one-day cricket as ODI. A bare ODI no longer counts,
+// and named domestic competitions are excluded outright.
+assert.equal(eligible(cricket, fin({ series: 'Vijay Hazare Trophy Elite 2026-27', matchType: 'ODI', title: 'Karnataka vs Odisha, Group D, Vijay Hazare Trophy Elite 2026-27' })), false,
+  'a domestic one-day competition is not an international');
+assert.equal(eligible(cricket, fin({ series: 'Ranji Trophy 2026-27', matchType: 'Test', title: 'Mumbai vs Delhi, Elite Group A' })), false,
+  'a domestic first-class competition is not a Test');
+assert.equal(eligible(cricket, fin({ series: 'Super Smash 2026-27', matchType: 'T20', title: 'Central Stags vs Canterbury, 7th Match' })), false,
+  'a franchise T20 league stays on the transition path');
+assert.equal(eligible(cricket, fin({ series: 'India tour of England, 2027', matchType: 'ODI', title: 'England vs India, 2nd ODI' })), true,
+  'an ODI on a tour is an international and is backfilled');
+
 // The wiring: bounded, only when no post exists, and queued behind fresh work.
 const runStart = src.indexOf('async function szMatchRun(');
 assert.ok(runStart > 0, 'szMatchRun must exist');
