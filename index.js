@@ -854,10 +854,14 @@ function szCricketTossOnlyUpcoming(m, nowMs) {
   if (!m || m.status !== "live") return false;
   if (Array.isArray(m.scores) && m.scores.length) return false;
   const txt = String(m.statusText || "");
-  if (!/opt(?:ed)? to (?:bat|bowl|field)/i.test(txt)) return false;
+  // A fixture whose toss or start is delayed by weather has not begun either.
+  // "Toss delayed due to rain" put a LIVE badge on a match twenty minutes
+  // before its own start (Central Stags vs Canterbury, 2027-01-02 07:55 IST).
+  const delayed = /toss delayed|start delayed|delayed start|delayed (?:due to|because of)/i.test(txt);
+  if (!delayed && !/opt(?:ed)? to (?:bat|bowl|field)/i.test(txt)) return false;
   // A session line ("Day 1: Stumps - New Zealand opt to bowl") is play, not a
-  // pre-match toss, so only a bare toss line counts.
-  if (/day [0-9]|session|stumps|rain|delay|break|drinks|tea|lunch|innings|target|revised/i.test(txt)) return false;
+  // pre-match toss, so only a bare toss or delay line counts.
+  if (!delayed && /day [0-9]|session|stumps|rain|delay|break|drinks|tea|lunch|innings|target|revised/i.test(txt)) return false;
   const t0 = Date.parse(String(m.start || ""));
   return Number.isFinite(t0) && Number(nowMs) < t0;
 }

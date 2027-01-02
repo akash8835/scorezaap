@@ -30,4 +30,16 @@ assert.equal(guard({ ...base, statusText: 'Day 1: Stumps - New Zealand opt to bo
 assert.equal(guard({ status: 'live', statusText: 'Sydney Sixers opted to field', start: '2026-12-26T07:05:00Z', scores: [] }, now), true, 'past-tense toss wording counts too');
 assert.equal(guard({ status: 'live', statusText: 'Sydney Sixers opt to bat', start: null, scores: [] }, now), false, 'no start time means no guard');
 
+// A weather delay before the first ball is not play either: "Toss delayed due
+// to rain" put a LIVE badge on Central Stags vs Canterbury twenty minutes
+// before its own start time (2027-01-02).
+assert.equal(guard({ status: 'live', statusText: 'Toss delayed due to rain', start: '2026-12-26T07:05:00Z', scores: [] }, now), true,
+  'a delayed toss before the start time stays scheduled');
+assert.equal(guard({ status: 'live', statusText: 'Start delayed because of rain', start: '2026-12-26T07:05:00Z', scores: [] }, now), true,
+  'a delayed start before the start time stays scheduled');
+assert.equal(guard({ status: 'live', statusText: 'Toss delayed due to rain', start: '2026-12-26T06:30:00Z', scores: [] }, now), false,
+  'once the start time has passed a delay line no longer holds it back');
+assert.equal(guard({ status: 'live', statusText: 'Toss delayed due to rain', start: '2026-12-26T07:05:00Z', scores: [{ inning: 'AUS 1', value: '12/0 (2)' }] }, now), false,
+  'runs on the board outrank a stale delay line');
+
 console.log('cricket-toss-before-start ok');
