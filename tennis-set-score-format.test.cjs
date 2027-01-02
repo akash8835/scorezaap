@@ -60,6 +60,8 @@ assert.ok(src.includes("const score=(SPORT==='tennis'&&score0)?tennisSets(score0
   'match hero pairs the sets for tennis only');
 assert.ok(src.includes('score = hn + " " + szTennisSets(m.scores[0].value) + " " + an;'),
   'sport hub pairs the sets');
+assert.ok(src.includes("esc(SPORT==='tennis'?tennisSets(s.value):s.value)"),
+  'match summary pane pairs the sets');
 // Every other sport still reads its own score string.
 assert.ok(src.includes("const score0=d.bigScore||d.fullTime||(d.scores&&d.scores[0]?d.scores[0].value:null);"),
   'the raw score is still the fallback');

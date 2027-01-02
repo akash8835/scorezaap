@@ -4638,7 +4638,7 @@ function espnPanes(d){
  if(CTAB==='Timeline')return timelinePane();
  if(CTAB==='Summary'){
   let h='<div class="pane fadeup">';
-  if(d.scores&&d.scores.length)h+=d.scores.map(s=>'<div class="inncard" style="padding:13px 16px;margin-bottom:10px"><div class="innteam" style="font-size:12px;color:var(--dim)">'+esc(s.inning||'Score')+'</div><div class="innscore" style="font-size:19px">'+esc(s.value)+'</div></div>').join('');
+  if(d.scores&&d.scores.length)h+=d.scores.map(s=>'<div class="inncard" style="padding:13px 16px;margin-bottom:10px"><div class="innteam" style="font-size:12px;color:var(--dim)">'+esc(s.inning||'Score')+'</div><div class="innscore" style="font-size:19px">'+esc(SPORT==='tennis'?tennisSets(s.value):s.value)+'</div></div>').join('');
   h+=irow('Status',d.status)+'</div>';
   return h;
  }
