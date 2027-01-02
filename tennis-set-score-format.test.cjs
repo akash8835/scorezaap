@@ -16,18 +16,28 @@ assert.ok(sStart > 0 && sEnd > sStart, 'server tennis formatter missing');
 vm.runInContext(src.slice(sStart, sEnd), c);
 const S = c.szTennisSets;
 
-// Client copy, used by the board card and the match hero. It sits inside a page
-// template literal, so it must carry no backslash escapes.
-const kStart = src.indexOf('function tennisSets(v){');
-const kEnd = src.indexOf('\n}\n', kStart) + 3;
-const clientSrc = src.slice(kStart, kEnd);
-assert.ok(clientSrc.length > 100, 'client tennis formatter missing');
-assert.ok(!/\\/.test(clientSrc), 'client formatter must not contain backslash escapes');
-const kc = vm.createContext({});
-vm.runInContext(clientSrc, kc);
-const K = kc.tennisSets;
+// Two client copies: the board card lives in the home script, the match hero in
+// the match page's own script, and they do not share a scope. A single copy
+// left the tennis match page throwing on render. Both sit inside page template
+// literals, so neither may carry a backslash escape.
+const kStarts = [];
+for (let at = src.indexOf('function tennisSets(v){'); at >= 0; at = src.indexOf('function tennisSets(v){', at + 1)) kStarts.push(at);
+assert.equal(kStarts.length, 2, 'both client scripts need their own copy');
+const Ks = kStarts.map((kStart) => {
+  const kEnd = src.indexOf('\n}\n', kStart) + 3;
+  const clientSrc = src.slice(kStart, kEnd);
+  assert.ok(clientSrc.length > 100, 'client tennis formatter missing');
+  assert.ok(!/\\/.test(clientSrc), 'client formatter must not contain backslash escapes');
+  const kc = vm.createContext({});
+  vm.runInContext(clientSrc, kc);
+  return kc.tennisSets;
+});
+// The home copy sits before the board card, the match copy before the hero.
+assert.ok(kStarts[0] < src.indexOf('function matchCard(m,i){'), 'home copy belongs with the board card');
+assert.ok(kStarts[1] < src.indexOf('function hero(d){'), 'match copy belongs with the hero');
+const K = Ks[0];
 
-for (const fn of [S, K]) {
+for (const fn of [S, K, Ks[1]]) {
   // Two completed sets plus the set in progress.
   assert.equal(fn('6 2 | 4 5'), '6-4, 2-5');
   // One set in progress, the shape the board showed as "2 | 5".

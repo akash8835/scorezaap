@@ -4431,6 +4431,19 @@ function innLabel(raw){
  }
  return t;
 }
+// The match page ships its own script, so it needs its own copy of the tennis
+// set pairing used by the hero score. No backslash escapes: this code sits
+// inside a template literal.
+function tennisSets(v){
+ const parts=String(v==null?'':v).split('|');
+ if(parts.length!==2)return String(v==null?'':v);
+ const a=parts[0].trim().split(' ').filter(function(x){return x!==''});
+ const b=parts[1].trim().split(' ').filter(function(x){return x!==''});
+ if(!a.length||!b.length)return String(v==null?'':v);
+ const n=Math.max(a.length,b.length),out=[];
+ for(var i=0;i<n;i++)out.push((a[i]||'0')+'-'+(b[i]||'0'));
+ return out.join(', ');
+}
 function hero(d){
  const live=isLive(d);
  let txt=d.status||'',cls='';
