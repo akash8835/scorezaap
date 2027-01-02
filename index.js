@@ -6110,8 +6110,16 @@ var SZ_LIVE_PARTS = {};
 var SZ_LIVE_TRY = {};
 function szLiveGate(key) { return SZ_LIVE_GATES[key] || 60e3; }
 function szLiveLastGood(cur, snapshot) {
-  if (cur && Array.isArray(cur.matches) && cur.matches.length) return { matches: cur.matches, at: Number(cur.at) || 0, live: false, why: "fetching" };
-  if (snapshot && Array.isArray(snapshot.matches) && snapshot.matches.length) return { matches: snapshot.matches, at: Number(snapshot.at) || 0, live: false, why: "fetching" };
+  // A request-path fetch that dies mid-flight leaves this isolate's own part
+  // frozen while the cron's snapshot in KV keeps advancing. On 2027-01-02 one
+  // /sports/tennis request in three read "Saved data, updated 4h ago" beside
+  // others reading "Live board, updated 1s ago", because the isolate's stale
+  // copy always won. Take whichever copy is newer.
+  const usable = (p) => !!(p && Array.isArray(p.matches) && p.matches.length);
+  const curAt = usable(cur) ? Number(cur.at) || 0 : 0;
+  const snapAt = usable(snapshot) ? Number(snapshot.at) || 0 : 0;
+  const best = snapAt > curAt ? snapshot : cur;
+  if (usable(best)) return { matches: best.matches, at: Number(best.at) || 0, live: false, why: "fetching" };
   return { matches: [], at: 0, live: false, why: "fetching" };
 }
 async function szLivePart(env, key, loader, snapshot) {
