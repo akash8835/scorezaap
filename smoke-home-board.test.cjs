@@ -39,7 +39,7 @@ out.forEach((html, i) => {
   assert.ok(html.indexOf('class="card') >= 0, 'card ' + i + ' lost its card markup');
 });
 assert.ok(out[0].indexOf('240/4 (86)') >= 0, 'live cricket score missing from the card');
-assert.ok(out[2].indexOf('4 | 1') >= 0, 'tennis sets missing from the card');
+assert.ok(out[2].indexOf('4-1') >= 0, 'tennis sets missing from the card');
 assert.ok(out[3].indexOf('Teams TBC') >= 0, 'placeholder fixture should read Teams TBC');
 
 console.log('home board renders ' + out.length + ' cards from fixed fixtures');

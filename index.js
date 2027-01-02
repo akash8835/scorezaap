@@ -3364,6 +3364,21 @@ function innLabel(raw){
  }
  return t;
 }
+// A tennis score arrived as two raw columns ("6 2 | 4 5" - each player's games
+// per set), and the board and match hero printed that string as it came, so a
+// visitor read "Sets 6 2 | 4 5" and had to work out which number belonged to
+// which set. Pair the columns instead: "6-4, 2-5", first player on the left.
+// No backslash escapes here: this code sits inside a template literal.
+function tennisSets(v){
+ const parts=String(v==null?'':v).split('|');
+ if(parts.length!==2)return String(v==null?'':v);
+ const a=parts[0].trim().split(' ').filter(function(x){return x!==''});
+ const b=parts[1].trim().split(' ').filter(function(x){return x!==''});
+ if(!a.length||!b.length)return String(v==null?'':v);
+ const n=Math.max(a.length,b.length),out=[];
+ for(var i=0;i<n;i++)out.push((a[i]||'0')+'-'+(b[i]||'0'));
+ return out.join(', ');
+}
 function matchCard(m,i){
  const _ph=/^(tbc|tba)$/i.test(String(m.home&&m.home.short||''))&&/^(tbc|tba)$/i.test(String(m.away&&m.away.short||''));
  const pair=_ph?'Teams TBC':esc((m.home&&(m.home.short||m.home.name))||'TBC')+' <span style="color:var(--dim);font-weight:400">vs</span> '+esc((m.away&&(m.away.short||m.away.name))||'TBC');
@@ -3374,7 +3389,7 @@ function matchCard(m,i){
  if(m.sport==='cricket'&&m.scores&&m.scores.length){
    body='<div class="tm"><div class="tn">'+pair+'</div></div>'+m.scores.map(s=>'<div class="inn"><span>'+esc(innLabel(s&&s.inning))+'</span><b data-ts>'+esc(s.value)+'</b></div>').join('');
  } else if(m.sport==='tennis'&&m.scores&&m.scores.length){
-   body='<div class="tm"><div class="tn">'+pair+'</div></div><div class="inn"><span>Sets</span><b data-ts>'+esc(m.scores[0].value)+'</b></div>';
+   body='<div class="tm"><div class="tn">'+pair+'</div></div><div class="inn"><span>Sets</span><b data-ts>'+esc(tennisSets(m.scores[0].value))+'</b></div>';
  } else if(m.sport==='f1'){
    body='<div class="tm"><div class="tn">'+esc(m.home.name||'Grand Prix')+'</div></div>'+(m.venue?'<div class="inn"><span>'+esc(m.venue)+'</span></div>':'');
  } else {
@@ -4432,7 +4447,8 @@ function hero(d){
  if(SPORT==='cricket'&&d.started&&!d.ended&&/opt(?:ed)? to (?:bowl|bat|field)/i.test(txt)&&!/day [0-9]|session|innings break|stumps|drinks|rain|delay|revised|target/i.test(txt)&&(d.innings||[]).some(function(i){return Number(i.r)>0||Number(i.w)>0})){tossNote=txt;txt='In progress'}
  let sb='';
  const h=d.homeCrest||(d.home&&d.home.logo),a=d.awayCrest||(d.away&&d.away.logo);
- const score=d.bigScore||d.fullTime||(d.scores&&d.scores[0]?d.scores[0].value:null);
+ const score0=d.bigScore||d.fullTime||(d.scores&&d.scores[0]?d.scores[0].value:null);
+ const score=(SPORT==='tennis'&&score0)?tennisSets(score0):score0;
  // Crests are optional provider metadata, never a requirement to show a score.
  if((score||h||a)&&SPORT!=='cricket'){sb='<div class="scoreblock">'+(h?'<img src="'+esc(h)+'" onerror="this.remove()">':'')+'<span class="bigscore">'+esc(score||'vs')+'</span>'+(a?'<img src="'+esc(a)+'" onerror="this.remove()">':'')+'</div>'}
  // A cricket hero showed no innings at all: the totals sat behind the
@@ -6291,6 +6307,18 @@ function szSportNowLine(matches, sport) {
   return sentence ? "<p>" + szBlogEsc(sentence) + ".</p>" : "";
 }
 async function szSportPage(sport, env) {
+// Same pairing for the sport hub rows. Kept inside szSportPage so the tests
+  // that extract that page's neighbours keep their slices.
+  function szTennisSets(v) {
+    const parts = String(v == null ? "" : v).split("|");
+    if (parts.length !== 2) return String(v == null ? "" : v);
+    const a = parts[0].trim().split(/\s+/).filter(Boolean);
+    const b = parts[1].trim().split(/\s+/).filter(Boolean);
+    if (!a.length || !b.length) return String(v == null ? "" : v);
+    const n = Math.max(a.length, b.length), out = [];
+    for (let i = 0; i < n; i++) out.push((a[i] || "0") + "-" + (b[i] || "0"));
+    return out.join(", ");
+  }
   const info = SZ_SPORTS[sport];
   if (!info) return null;
   const board = await szLiveBoard(env);
@@ -6311,15 +6339,13 @@ async function szSportPage(sport, env) {
     // A visitor needs the score and the kick-off time, not the provider's raw
     // status code: this page used to print "TIMED" with nothing else.
     let score = Array.isArray(m.scores) && m.scores.length ? m.scores.map((s) => ((s.inning ? szInnLabel(s.inning) + " " : "") + (s.value || "")).trim()).filter(Boolean).join(", ") : "";
-    // A tennis row printed "2 | 1" with nothing saying whose sets those are.
-    if (sport === "tennis" && Array.isArray(m.scores) && m.scores[0]) {
-      // Either a single set ("2 | 1") or the games line for each set ("6 6 | 3 1").
-      const setPair = /^([\d ]+?)\s*\|\s*([\d ]+?)$/.exec(String(m.scores[0].value || "").trim());
-      if (setPair && /\d/.test(setPair[1]) && /\d/.test(setPair[2])) {
-        const hn = (m.home && (m.home.name || m.home.short)) || "Player 1";
-        const an = (m.away && (m.away.name || m.away.short)) || "Player 2";
-        score = hn + " " + setPair[1].trim() + " - " + setPair[2].trim() + " " + an;
-      }
+    // A tennis row printed "2 | 1" with nothing saying whose sets those are,
+    // then "6 6 - 3 1" for a two-set match with no set boundary in it. Name the
+    // players and pair the sets: "Player One 6-3, 6-1 Player Two".
+    if (sport === "tennis" && Array.isArray(m.scores) && m.scores[0] && String(m.scores[0].value || "").includes("|")) {
+      const hn = (m.home && (m.home.name || m.home.short)) || "Player 1";
+      const an = (m.away && (m.away.name || m.away.short)) || "Player 2";
+      score = hn + " " + szTennisSets(m.scores[0].value) + " " + an;
     }
     const raw = String(m.statusText || m.status || "");
     const when = m.status === "upcoming" && m.start ? szMatchDateTime(m.start) : "";
