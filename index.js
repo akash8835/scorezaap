@@ -770,7 +770,7 @@ async function szLiveOverlay(c2, f2, espnBlobs) {
           }
           if (!out.length) return;
           const rank = { live: 0, upcoming: 1, finished: 2 };
-          blob.matches = out.sort((a, b) => rank[a.status] - rank[b.status] || new Date(b.start) - new Date(a.start)).slice(0, 40);
+          blob.matches = szTennisDedupe(out).sort((a, b) => rank[a.status] - rank[b.status] || new Date(b.start) - new Date(a.start)).slice(0, 40);
           return;
         }
         const d = await szFastJson(`${ESPN_API}/${spec.path}/scoreboard`, ua, 15, 2500);
@@ -1844,6 +1844,19 @@ __name22222(espnEventToMatch, "espnEventToMatch");
 __name222222(espnEventToMatch, "espnEventToMatch");
 __name2222222(espnEventToMatch, "espnEventToMatch");
 __name22222222(espnEventToMatch, "espnEventToMatch");
+function szTennisDedupe(list) {
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const m of list || []) {
+    const raw = String(m && m.id || "");
+    const key = raw.replace(/^(?:.*\/)?(?:atp|wta):/i, "");
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(m);
+  }
+  return out;
+}
+__name(szTennisDedupe, "szTennisDedupe");
 function espnTennisToMatches(label, d) {
   const out = [];
   for (const e of d.events || []) {
@@ -1950,7 +1963,7 @@ async function fetchEspnSport(spec, onTennisSource) {
     if (!paths.length || succeeded !== paths.length) throw new Error("ESPN tennis source set incomplete");
     if (!out.length) throw new Error(eventCount ? "ESPN tennis events did not match expected singles format" : "ESPN tennis returned no singles matches");
     const rank = { live: 0, upcoming: 1, finished: 2 };
-    return out.sort((a, b) => rank[a.status] - rank[b.status] || new Date(b.start) - new Date(a.start)).slice(0, 40);
+    return szTennisDedupe(out).sort((a, b) => rank[a.status] - rank[b.status] || new Date(b.start) - new Date(a.start)).slice(0, 40);
   }
   const r = await fetch(`${ESPN_API}/${spec.path}/scoreboard`, { headers: ua });
   if (!r.ok) throw new Error("espn " + spec.path + " " + r.status);
