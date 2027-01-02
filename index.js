@@ -5910,6 +5910,18 @@ const SZ_MATCH_BACKFILL_RE = /\btest\b|\bt20i\b|\btour of\b|world cup|champions 
 // match (2027-01-02 00:05Z). Domestic competitions are named out as well, so
 // the backfill only ever reaches a Test or an international.
 const SZ_MATCH_BACKFILL_DOMESTIC_RE = /vijay hazare|ranji|syed mushtaq|duleep|deodhar|super smash|big bash|\bbbl\b|\bipl\b|indian premier|sheffield shield|plunket|county championship|t20 blast|one-day cup|ford trophy/i;
+// The live path publishes a match the moment it is watched going live ->
+// finished, and it applied no competition rule, so the two Vijay Hazare
+// quarter-finals of 2027-01-02 published two domestic posts the narrow rule
+// exists to stop (main, 2027-01-02 00:59: anything else getting through that
+// filter is a bug). Cricket candidates now face the same test as the backfill;
+// other sports keep publishing every finished match.
+const szMatchPostEligible = (spec, match) => {
+  if (!spec || spec.sport !== 'cricket') return true;
+  const text = [match && match.series, match && match.matchType, match && match.title].filter(Boolean).join(' ');
+  if (SZ_MATCH_BACKFILL_DOMESTIC_RE.test(text)) return false;
+  return SZ_MATCH_BACKFILL_RE.test(text);
+};
 const szMatchBackfillEligible = (spec, match) => {
   if (String(match && match.status || '').toLowerCase() !== 'finished') return false;
   if (!spec || spec.sport !== 'cricket') return false;
@@ -6005,7 +6017,7 @@ async function szMatchRun(env, nowMs = Date.now()) {
     result.initialized = true;
     return result;
   }
-  const pending = valid.filter((x) => x.candidate && x.facts).sort((a, b) => a.start - b.start);
+  const pending = valid.filter((x) => x.candidate && x.facts && szMatchPostEligible(x.spec, x.entry && x.entry.match)).sort((a, b) => a.start - b.start);
   // Backfill: a finished Test or international with no post at all. Bounded by
   // a 7-day start window and skipped as soon as the post exists, so a backlog
   // drains a few at a time instead of turning into a flood.
